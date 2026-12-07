@@ -105,7 +105,7 @@
       { x: 4, y: 52, w: 28, ar: .56 }, { x: 62, y: 62, w: 30, ar: .58 },
       { x: 36, y: 74, w: 10, ar: .5 }
     ];
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3)); // always render sharp
     const rnd = (a, b) => a + Math.random() * (b - a);
 
     specs.forEach(s => {
@@ -122,7 +122,7 @@
       cv.height = Math.round(hpx * dpr);
       cv.className = "cloud";
       cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;filter:blur(${Math.max(1.5, wpx * .012).toFixed(1)}px);opacity:.82`;
+        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;filter:blur(${Math.max(1, wpx * .006).toFixed(1)}px);opacity:.85`;
       const g = cv.getContext("2d");
       g.scale(dpr, dpr);
 
@@ -157,32 +157,38 @@
         puffs.push({ x: wpx * rnd(.14, .84), y: base - r * rnd(.2, .7), r, d: 1 });
       }
 
-      const blob = (x, y, r, col, a, soft) => {
-        const grad = g.createRadialGradient(x, y, r * soft, x, y, r);
-        grad.addColorStop(0, `rgba(${col},${a})`);
-        grad.addColorStop(.5, `rgba(${col},${a * .45})`);
-        grad.addColorStop(1, `rgba(${col},0)`);
+      // gaussian-like falloff from many stops: no visible rings or hard edges
+      const STOPS = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
+      const blob = (x, y, r, col, a, soft, sx = 1, rot = 0) => {
+        g.save();
+        g.translate(x, y);
+        g.rotate(rot);
+        g.scale(sx, 1);
+        const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
+        STOPS.forEach(t => grad.addColorStop(t, `rgba(${col},${(a * Math.exp(-3.2 * t * t) * (1 - t * t * t * t)).toFixed(4)})`));
         g.fillStyle = grad;
-        g.fillRect(x - r, y - r, r * 2, r * 2);
+        g.fillRect(-r, -r, r * 2, r * 2);
+        g.restore();
       };
       const paint = (col, a, dx, dy, k, soft) =>
         puffs.forEach(p => blob(p.x + dx, p.y + dy, p.r * k, col, a, soft));
 
       puffs.sort((p, q) => q.r - p.r); // big first, small crisp puffs on top
       const u = wpx * .01;
-      paint(shade, .5, u * .8, u * 1.4, 1.1, 0);        // grey-blue shadow side
-      paint(mid, .6, -u * .2, -u * .5, 1, 0);            // soft mid-tone
-      paint(white, .7, -u * 1.2, -u * 2.2, .78, 0);      // bright sunlit tops
+      paint(shade, .8, u * .8, u * 1.4, 1.1, 0);        // grey-blue shadow side
+      paint(mid, .9, -u * .2, -u * .5, 1, 0);            // soft mid-tone
+      paint(white, 1, -u * 1.2, -u * 2.2, .78, 0);      // bright sunlit tops
 
       // frayed, feathery edge: tiny faint puffs scattered just outside the mass
       puffs.forEach(p => {
         if (p.d > 1) return;
-        const m = p.d === 0 ? 7 : 4;
+        const m = p.d === 0 ? 6 : 3;
         for (let i = 0; i < m; i++) {
           const a = rnd(Math.PI * .9, Math.PI * 2.1);
           const dist = p.r * rnd(.9, 1.9);
           const r = p.r * rnd(.15, .4);
-          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r, white, rnd(.12, .3), 0);
+          // stretched sideways and tilted so they read as feathery streaks
+          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r * rnd(1, 1.6), white, rnd(.2, .45), 0, rnd(2, 4.5), rnd(-.25, .25));
         }
       });
 
@@ -1122,8 +1128,12 @@
   exitBtn.addEventListener("click", () => run(resetToIntro));
 
   /* ---------- Keep everything in place when the window changes size ---------- */
+  // Safari's 100vh includes the area behind its toolbars, so the panel is sized from the real visible height
+  const setVh = () => document.documentElement.style.setProperty("--vh", window.innerHeight / 100 + "px");
+  setVh();
   let resizeTimer;
   window.addEventListener("resize", () => {
+    setVh();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (phase === "arch") {

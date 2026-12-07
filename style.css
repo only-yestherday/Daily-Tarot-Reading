@@ -416,7 +416,7 @@ body {
   #reading {
     top: auto; left: 0; right: 0;
     width: auto;
-    height: 66.6vh;
+    height: calc(var(--vh, 1vh) * 66.6);
     padding: 2rem 1.3rem 3rem;
     background: linear-gradient(to top, rgba(12, 3, 24, .96) 0%, rgba(12, 3, 24, .9) 85%, rgba(12, 3, 24, 0) 100%);
     transform: translateY(30px);
