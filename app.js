@@ -93,130 +93,73 @@
     }
   }
 
-  // Clouds are painted once onto canvases. Each has its own type and a random
-  // shape: cumulus (domes ringed by smaller puffs, flat base), stratus (long
-  // flat lumpy layers), puffballs (small rounded heaps) and cirrus (thin
-  // streaks). Puffs are drawn three times, each smaller and higher than the
-  // last (shadow, body, sunlit top), so every bulge shades itself.
+  // Same look as the original clouds: three soft layers (body, lit underside,
+  // bright rim), each blurred and warped by SVG turbulence so no two clouds
+  // match. The filters are expensive to animate live, so each cloud is
+  // rendered ONCE into a small SVG image, copied to a low-res canvas, and
+  // then it is just a still image. Clouds fade in as they finish.
   function buildClouds() {
     const box = $("#clouds");
     const specs = [
-      { x: -8, y: 5, w: 34, type: "cumulus" }, { x: 56, y: 3, w: 28, type: "cirrus" },
-      { x: 24, y: 20, w: 20, type: "puff" }, { x: 70, y: 28, w: 30, type: "stratus" },
-      { x: -4, y: 56, w: 32, type: "stratus" }, { x: 58, y: 60, w: 30, type: "cumulus" },
-      { x: 30, y: 70, w: 16, type: "puff" }
+      { x: -8, y: 5, w: 34 }, { x: 52, y: 2, w: 30 }, { x: 22, y: 22, w: 22 },
+      { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
     ];
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rnd = (a, b) => a + Math.random() * (b - a);
+    // inset = [top, right, bottom, left] in % of the cloud box
+    const layers = [
+      { inset: [18, 0, 18, 0], oct: 5, disp: .42, blur: .02 },
+      { inset: [34, 8, 30, 10], oct: 4, disp: .36, blur: .025 },
+      { inset: [42, 18, 40, 22], oct: 4, disp: .26, blur: .03 }
+    ];
+    const PAD_X = .45, PAD_Y = .8;  // room around the box for blur + warp
+    const RES = 380;                // bitmap width in px: clouds are soft, so low is fine
 
-    specs.forEach(s => {
-      const wpx = Math.max(170, s.w / 100 * vw());
-      const hpx = wpx * (s.type === "cirrus" ? .25 : s.type === "stratus" ? .3 : .55);
-      const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
-      const mix = (a, b) => Math.round(a + (b - a) * low);
-      const shade = [mix(135, 225), mix(125, 125), mix(180, 150)].join(",");
-      const body  = [mix(222, 255), mix(214, 170), mix(240, 165)].join(",");
-      const light = [255, mix(250, 222), mix(255, 190)].join(",");
+    specs.forEach((s, i) => {
+      const wpx = s.w / 100 * vw();
+      const w = 1000, h = 340;      // work in a fixed box, scale with viewBox
+      const k = w / wpx;            // keeps blur/warp proportional to screen width
+      const low = s.y / 75;         // 0 = high in the blue, 1 = low near the orange horizon
+      const colors = [
+        `rgba(${Math.round(110 + 120 * low)},${Math.round(95 + 40 * low)},${Math.round(150 - 20 * low)},${.3 + .1 * low})`,
+        `rgba(255,${Math.round(130 + 30 * low)},${Math.round(120 - 30 * low)},${.28 + .1 * low})`,
+        `rgba(255,${Math.round(200 + 20 * low)},${Math.round(170 - 20 * low)},${.22 + .12 * low})`
+      ];
 
-      const cv = document.createElement("canvas");
-      cv.width = Math.round(wpx * dpr);
-      cv.height = Math.round(hpx * dpr);
-      cv.className = "cloud";
-      cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${wpx / vw() * 100}vw;height:${hpx}px;` +
-        `animation-duration:${70 + Math.random() * 60}s;animation-delay:${-Math.random() * 60}s`;
-      const g = cv.getContext("2d");
-      g.scale(dpr, dpr);
-
-      // puff = {x, y, rx, ry}; ellipses let stratus be wide and flat
-      const puffs = [];
-      const base = hpx * .8;
-      // a dome plus smaller puffs around its upper rim, recursively
-      const grow = (x, y, r, squash, depth) => {
-        puffs.push({ x, y, rx: r, ry: r * squash });
-        if (depth === 0) return;
-        const kids = 3 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < kids; i++) {
-          const a = Math.PI * (1.08 + .84 * (i + rnd(.1, .9)) / kids); // upper arc
-          const kr = r * rnd(.38, .66);
-          const d = r * rnd(.62, .9);
-          const kx = x + Math.cos(a) * d * 1.05, ky = y + Math.sin(a) * d * squash;
-          if (kx > kr * .5 && kx < wpx - kr * .5) grow(kx, ky, kr, squash, depth - 1);
-        }
-      };
-
-      if (s.type === "cumulus") {
-        const n = 2 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < n; i++) {
-          const r = wpx * rnd(.1, .2) * (i === 0 ? 1.15 : 1);
-          const x = wpx * (.2 + .6 * (i + rnd(.2, .8)) / n);
-          grow(x, base - r * rnd(.55, .9), r, rnd(.8, 1), 2);
-        }
-      } else if (s.type === "puff") {
-        const n = 1 + Math.floor(Math.random() * 2);
-        for (let i = 0; i < n; i++) {
-          const r = wpx * rnd(.14, .22);
-          grow(wpx * (.3 + .4 * (i + rnd(.2, .8)) / n), base - r * .8, r, rnd(.75, .95), 2);
-        }
-      } else if (s.type === "stratus") {
-        const n = 7 + Math.floor(Math.random() * 5);
-        for (let i = 0; i < n; i++) {
-          const t = (i + rnd(.1, .9)) / n;
-          const r = wpx * rnd(.07, .15) * (.5 + .5 * Math.sin(t * Math.PI));
-          const lump = Math.random() < .35 ? 1 : 0;
-          puffs.push({ x: wpx * (.08 + .84 * t), y: base - hpx * rnd(.1, .4), rx: r * 1.5, ry: r * .38 });
-          if (lump) grow(wpx * (.08 + .84 * t), base - hpx * rnd(.2, .45), r * .55, .7, 1);
-        }
-      } else {
-        // cirrus: a few thin curved streaks, no shading passes needed
-        for (let k = 0; k < 4; k++) {
-          const len = wpx * rnd(.4, .85), x0 = rnd(0, wpx - len);
-          const y0 = hpx * rnd(.25, .75), bend = hpx * rnd(-.3, .3);
-          const steps = 26;
-          for (let i = 0; i < steps; i++) {
-            const t = i / (steps - 1);
-            const fade = Math.sin(t * Math.PI);
-            puffs.push({ x: x0 + len * t, y: y0 + bend * Math.sin(t * Math.PI) + t * hpx * .1,
-              rx: len * .07 * (.4 + fade), ry: hpx * .035 * (.4 + fade), a: .22 * fade });
-          }
-        }
-      }
-
-      const paint = (col, a, dx, dy, k, soft) => puffs.forEach(p => {
-        const rx = p.rx * k, ry = p.ry * k;
-        g.save();
-        g.translate(p.x + dx, p.y + dy);
-        g.scale(1, ry / rx);
-        const grad = g.createRadialGradient(0, 0, rx * soft, 0, 0, rx);
-        const al = p.a !== undefined ? p.a : a;
-        grad.addColorStop(0, `rgba(${col},${al})`);
-        grad.addColorStop(.7, `rgba(${col},${al * .75})`);
-        grad.addColorStop(1, `rgba(${col},0)`);
-        g.fillStyle = grad;
-        g.fillRect(-rx, -rx, rx * 2, rx * 2);
-        g.restore();
+      const totW = w * (1 + 2 * PAD_X), totH = h * (1 + 2 * PAD_Y);
+      let defs = "", rects = "";
+      layers.forEach((L, j) => {
+        const [t, r, b, l] = L.inset;
+        const x = PAD_X * w + w * l / 100, y = PAD_Y * h + h * t / 100;
+        const rw = w * (1 - (l + r) / 100), rh = h * (1 - (t + b) / 100);
+        defs +=
+          `<filter id="f${j}" x="-40%" y="-60%" width="180%" height="220%">` +
+          `<feTurbulence type="fractalNoise" baseFrequency="${(3.5 / w).toFixed(5)} ${(14 / w).toFixed(5)}" numOctaves="${L.oct}" seed="${Math.floor(Math.random() * 1000)}" result="n"/>` +
+          `<feGaussianBlur in="SourceGraphic" stdDeviation="${(w * L.blur).toFixed(1)}" result="s"/>` +
+          `<feDisplacementMap in="s" in2="n" scale="${(w * L.disp).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>` +
+          `</filter>`;
+        rects += `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" rx="${rw / 2}" ry="${rh / 2}" fill="${colors[j]}" filter="url(#f${j})"/>`;
       });
 
-      if (s.type === "cirrus") {
-        paint(body, .3, 0, 0, 1, .1);
-      } else {
-        const u = wpx * .01;
-        // biggest first so small top puffs sit in front
-        puffs.sort((p, q) => q.rx - p.rx);
-        paint(shade, .8, 0, u * .5, 1.04, .25);
-        paint(body, .85, -u * .4, -u * 1.2, .86, .3);
-        paint(light, .8, -u * .8, -u * 2.4, .58, .25);
+      const cw = RES, ch = Math.round(RES * totH / totW);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="0 0 ${totW} ${totH}">` +
+        `<defs>${defs}</defs>${rects}</svg>`;
 
-        // cut a flat, soft base so it reads as a floating cloud
-        g.globalCompositeOperation = "destination-out";
-        const cut = g.createLinearGradient(0, base - hpx * .06, 0, base + hpx * .08);
-        cut.addColorStop(0, "rgba(0,0,0,0)");
-        cut.addColorStop(1, "rgba(0,0,0,1)");
-        g.fillStyle = cut;
-        g.fillRect(0, base - hpx * .06, wpx, hpx);
-        g.globalCompositeOperation = "source-over";
-      }
+      const cv = document.createElement("canvas");
+      cv.width = cw; cv.height = ch;
+      cv.className = "cloud";
+      const dispW = s.w * (1 + 2 * PAD_X), dispH = s.w * .34 * (1 + 2 * PAD_Y);
+      cv.style.cssText =
+        `left:${s.x - s.w * PAD_X}vw;top:calc(${s.y}vh - ${s.w * .34 * PAD_Y}vw);` +
+        `width:${dispW}vw;height:${dispH}vw;opacity:0;transition:opacity 1.5s ease;` +
+        `pointer-events:none`;
       box.appendChild(cv);
+
+      const img = new Image();
+      img.onload = () => {
+        cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
+        requestAnimationFrame(() => { cv.style.opacity = 1; });
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
 

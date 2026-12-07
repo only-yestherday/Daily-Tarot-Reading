@@ -49,11 +49,7 @@ body {
 /* ---------- Clouds ---------- */
 #clouds { transition: opacity 3s ease; }
 .night #clouds { opacity: 0; }
-.cloud { position: absolute; animation: drift ease-in-out infinite alternate; }
-@keyframes drift {
-  from { transform: translateX(-5vw); }
-  to   { transform: translateX(5vw); }
-}
+.cloud { position: absolute; }
 
 /* ---------- Sun & Moon ---------- */
 #sun, #moon {
