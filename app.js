@@ -93,89 +93,128 @@
     }
   }
 
-  // Each cloud is painted once onto a canvas as a cumulus: a flat-ish base with
-  // irregular billowing towers, built from many soft puffs in three passes
-  // (shadowed underside, body, sun-lit top) plus a few thin wisps at the edges.
+  // Clouds are painted once onto canvases. Each has its own type and a random
+  // shape: cumulus (domes ringed by smaller puffs, flat base), stratus (long
+  // flat lumpy layers), puffballs (small rounded heaps) and cirrus (thin
+  // streaks). Puffs are drawn three times, each smaller and higher than the
+  // last (shadow, body, sunlit top), so every bulge shades itself.
   function buildClouds() {
     const box = $("#clouds");
     const specs = [
-      { x: -8, y: 5, w: 34 }, { x: 52, y: 2, w: 30 }, { x: 22, y: 22, w: 22 },
-      { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
+      { x: -8, y: 5, w: 34, type: "cumulus" }, { x: 56, y: 3, w: 28, type: "cirrus" },
+      { x: 24, y: 20, w: 20, type: "puff" }, { x: 70, y: 28, w: 30, type: "stratus" },
+      { x: -4, y: 56, w: 32, type: "stratus" }, { x: 58, y: 60, w: 30, type: "cumulus" },
+      { x: 30, y: 70, w: 16, type: "puff" }
     ];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rnd = (a, b) => a + Math.random() * (b - a);
 
     specs.forEach(s => {
-      const wpx = Math.max(160, s.w / 100 * vw());
-      const hpx = wpx * .5;
+      const wpx = Math.max(170, s.w / 100 * vw());
+      const hpx = wpx * (s.type === "cirrus" ? .25 : s.type === "stratus" ? .3 : .55);
       const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
       const mix = (a, b) => Math.round(a + (b - a) * low);
-      const shade = [mix(120, 215), mix(110, 120), mix(165, 140)]; // underside
-      const body  = [mix(215, 255), mix(205, 165), mix(235, 160)];
-      const light = [255, mix(245, 215), mix(250, 185)];
+      const shade = [mix(135, 225), mix(125, 125), mix(180, 150)].join(",");
+      const body  = [mix(222, 255), mix(214, 170), mix(240, 165)].join(",");
+      const light = [255, mix(250, 222), mix(255, 190)].join(",");
 
       const cv = document.createElement("canvas");
       cv.width = Math.round(wpx * dpr);
       cv.height = Math.round(hpx * dpr);
       cv.className = "cloud";
       cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .5}vw;` +
+        `left:${s.x}vw;top:${s.y}vh;width:${wpx / vw() * 100}vw;height:${hpx}px;` +
         `animation-duration:${70 + Math.random() * 60}s;animation-delay:${-Math.random() * 60}s`;
       const g = cv.getContext("2d");
       g.scale(dpr, dpr);
 
-      // random skyline: a few overlapping bumps give uneven towers
-      const bumps = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () =>
-        ({ c: rnd(.2, .8), w: rnd(.12, .28), h: rnd(.45, 1) }));
-      const height = t => Math.min(1, bumps.reduce((m, b) =>
-        Math.max(m, b.h * Math.exp(-Math.pow((t - b.c) / b.w, 2))), 0) + .12);
-      const base = hpx * .78;
+      // puff = {x, y, rx, ry}; ellipses let stratus be wide and flat
       const puffs = [];
-      for (let k = 0; k < 46; k++) {
-        const t = rnd(.06, .94);
-        const edge = Math.sin(t * Math.PI);
-        const top = height(t) * hpx * .62 * (.5 + .5 * edge);
-        const rad = wpx * rnd(.035, .085) * (.6 + .6 * edge);
-        const cy = base - rnd(rad * .4, Math.max(rad * .6, top));
-        puffs.push({ x: wpx * t, y: cy, r: rad });
+      const base = hpx * .8;
+      // a dome plus smaller puffs around its upper rim, recursively
+      const grow = (x, y, r, squash, depth) => {
+        puffs.push({ x, y, rx: r, ry: r * squash });
+        if (depth === 0) return;
+        const kids = 3 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < kids; i++) {
+          const a = Math.PI * (1.08 + .84 * (i + rnd(.1, .9)) / kids); // upper arc
+          const kr = r * rnd(.38, .66);
+          const d = r * rnd(.62, .9);
+          const kx = x + Math.cos(a) * d * 1.05, ky = y + Math.sin(a) * d * squash;
+          if (kx > kr * .5 && kx < wpx - kr * .5) grow(kx, ky, kr, squash, depth - 1);
+        }
+      };
+
+      if (s.type === "cumulus") {
+        const n = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) {
+          const r = wpx * rnd(.1, .2) * (i === 0 ? 1.15 : 1);
+          const x = wpx * (.2 + .6 * (i + rnd(.2, .8)) / n);
+          grow(x, base - r * rnd(.55, .9), r, rnd(.8, 1), 2);
+        }
+      } else if (s.type === "puff") {
+        const n = 1 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < n; i++) {
+          const r = wpx * rnd(.14, .22);
+          grow(wpx * (.3 + .4 * (i + rnd(.2, .8)) / n), base - r * .8, r, rnd(.75, .95), 2);
+        }
+      } else if (s.type === "stratus") {
+        const n = 7 + Math.floor(Math.random() * 5);
+        for (let i = 0; i < n; i++) {
+          const t = (i + rnd(.1, .9)) / n;
+          const r = wpx * rnd(.07, .15) * (.5 + .5 * Math.sin(t * Math.PI));
+          const lump = Math.random() < .35 ? 1 : 0;
+          puffs.push({ x: wpx * (.08 + .84 * t), y: base - hpx * rnd(.1, .4), rx: r * 1.5, ry: r * .38 });
+          if (lump) grow(wpx * (.08 + .84 * t), base - hpx * rnd(.2, .45), r * .55, .7, 1);
+        }
+      } else {
+        // cirrus: a few thin curved streaks, no shading passes needed
+        for (let k = 0; k < 4; k++) {
+          const len = wpx * rnd(.4, .85), x0 = rnd(0, wpx - len);
+          const y0 = hpx * rnd(.25, .75), bend = hpx * rnd(-.3, .3);
+          const steps = 26;
+          for (let i = 0; i < steps; i++) {
+            const t = i / (steps - 1);
+            const fade = Math.sin(t * Math.PI);
+            puffs.push({ x: x0 + len * t, y: y0 + bend * Math.sin(t * Math.PI) + t * hpx * .1,
+              rx: len * .07 * (.4 + fade), ry: hpx * .035 * (.4 + fade), a: .22 * fade });
+          }
+        }
       }
-      puffs.sort((p, q) => q.y - p.y); // low puffs first, towers on top
 
-      const paint = (col, a, dx, dy, grow, soft) => puffs.forEach(p => {
-        const x = p.x + dx, y = p.y + dy, r = p.r * grow;
-        const grad = g.createRadialGradient(x, y, r * soft, x, y, r);
-        grad.addColorStop(0, `rgba(${col},${a})`);
-        grad.addColorStop(1, `rgba(${col},0)`);
-        g.fillStyle = grad;
-        g.fillRect(x - r, y - r, r * 2, r * 2);
-      });
-      paint(shade.join(","), .5, 0, wpx * .012, 1.15, .1);            // shadowed belly
-      paint(body.join(","), .55, 0, -wpx * .004, 1, .25);             // main mass
-      paint(light.join(","), .5, -wpx * .006, -wpx * .018, .72, .2);  // lit tops
-
-      // flatten the bottom into a soft base
-      g.globalCompositeOperation = "destination-out";
-      const cut = g.createLinearGradient(0, base - hpx * .04, 0, base + hpx * .12);
-      cut.addColorStop(0, "rgba(0,0,0,0)");
-      cut.addColorStop(1, "rgba(0,0,0,1)");
-      g.fillStyle = cut;
-      g.fillRect(0, base - hpx * .04, wpx, hpx);
-      g.globalCompositeOperation = "source-over";
-
-      // thin wisps trailing off both sides
-      for (let k = 0; k < 6; k++) {
-        const wx = k % 2 === 0 ? rnd(0, .18) * wpx : rnd(.78, .92) * wpx;
-        const wy = base - rnd(0, hpx * .1);
-        const rx = wpx * rnd(.06, .12), ry = rx * rnd(.12, .2);
+      const paint = (col, a, dx, dy, k, soft) => puffs.forEach(p => {
+        const rx = p.rx * k, ry = p.ry * k;
         g.save();
-        g.translate(wx, wy);
+        g.translate(p.x + dx, p.y + dy);
         g.scale(1, ry / rx);
-        const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-        grad.addColorStop(0, `rgba(${body.join(",")},.3)`);
-        grad.addColorStop(1, `rgba(${body.join(",")},0)`);
+        const grad = g.createRadialGradient(0, 0, rx * soft, 0, 0, rx);
+        const al = p.a !== undefined ? p.a : a;
+        grad.addColorStop(0, `rgba(${col},${al})`);
+        grad.addColorStop(.7, `rgba(${col},${al * .75})`);
+        grad.addColorStop(1, `rgba(${col},0)`);
         g.fillStyle = grad;
         g.fillRect(-rx, -rx, rx * 2, rx * 2);
         g.restore();
+      });
+
+      if (s.type === "cirrus") {
+        paint(body, .3, 0, 0, 1, .1);
+      } else {
+        const u = wpx * .01;
+        // biggest first so small top puffs sit in front
+        puffs.sort((p, q) => q.rx - p.rx);
+        paint(shade, .8, 0, u * .5, 1.04, .25);
+        paint(body, .85, -u * .4, -u * 1.2, .86, .3);
+        paint(light, .8, -u * .8, -u * 2.4, .58, .25);
+
+        // cut a flat, soft base so it reads as a floating cloud
+        g.globalCompositeOperation = "destination-out";
+        const cut = g.createLinearGradient(0, base - hpx * .06, 0, base + hpx * .08);
+        cut.addColorStop(0, "rgba(0,0,0,0)");
+        cut.addColorStop(1, "rgba(0,0,0,1)");
+        g.fillStyle = cut;
+        g.fillRect(0, base - hpx * .06, wpx, hpx);
+        g.globalCompositeOperation = "source-over";
       }
       box.appendChild(cv);
     });
