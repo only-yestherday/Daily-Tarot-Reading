@@ -26,6 +26,36 @@
     table.classList.remove("notrans");
   }
 
+  // Switch between the upright and sideways frames without any visible jump:
+  // the stacked deck is re-placed so it looks identical, then the arch animates out of it.
+  function swapFrame(on) {
+    const w0 = bigW();
+    table.classList.add("notrans");
+    rotated = on;
+    table.classList.toggle("rotated", on);
+    order.forEach((c, i) => {
+      const o = i * .22;
+      place(c, on ? vw() / 2 - o : vw() / 2, on ? vh() / 2 : vh() / 2 - o, w0, on ? -90 : 0);
+    });
+    void table.offsetWidth;
+    table.classList.remove("notrans");
+  }
+  // Going back upright: put each card at the exact screen spot it occupies now, then let it glide.
+  function unrotateInPlace() {
+    const g = archGeometry(), W = window.innerWidth;
+    const pos = order.map((c, i) => {
+      const t = -g.spread + 2 * g.spread * i / (g.N - 1), th = rad(t);
+      const lift = c === selected ? g.h * .45 : c === hovered ? g.h * .1 : 0;
+      return { c, x: g.cx + g.R * Math.sin(th), y: g.cy - g.R * Math.cos(th), t, lift };
+    });
+    table.classList.add("notrans");
+    rotated = false;
+    table.classList.remove("rotated");
+    pos.forEach(p => place(p.c, W - p.y, p.x, g.w, p.t + 90, p.lift));
+    void table.offsetWidth;
+    table.classList.remove("notrans");
+  }
+
   /* ------------------------------------------------------------------
    * True randomness for the cards: the browser's cryptographic random
    * generator, with rejection sampling so every card is equally likely.
@@ -344,7 +374,7 @@
     setHint("");
     await w(200);
     phase = "arch";
-    setRotated(wantsRotation());
+    if (wantsRotation() !== rotated) swapFrame(wantsRotation());
     order.forEach((c, i) => { c.el.style.transitionDelay = (i * 12) + "ms"; c.el.classList.remove("in-deck"); });
     layoutArch();
     await w(800 + order.length * 12);
@@ -445,8 +475,22 @@
   function readingGeometry() {
     let w, region;
     if (isNarrow()) {
-      w = Math.min(vw() * .2, vh() * .1, 120);
-      region = { x0: vw() * .14, x1: vw() * .96, y0: vh() * .04, y1: vh() * .44 };
+      // phones and tablets: all the cards stay inside the top third, the reading gets the rest
+      w = Math.min(vw() * .18, vh() * .075, 110);
+      const m = vh() * .015, half = w * .85;
+      const y0 = m + half, y1 = vh() / 3 - m - half;
+      // tight cascade (cards overlap), centered, with the fourth card beside it
+      const step = w * .7, gap = w * 1.05;
+      const x0 = vw() / 2 - (2 * step + gap) / 2;
+      return {
+        w,
+        spots: [
+          { x: x0, y: y0 },
+          { x: x0 + step, y: (y0 + y1) / 2 },
+          { x: x0 + 2 * step, y: y1 },
+          { x: x0 + 2 * step + gap, y: y0 }
+        ]
+      };
     } else {
       w = Math.min(vw() * .11, vh() * .19, 170);
       region = { x0: vw() * .07, x1: vw() * .55, y0: vh() * .08, y1: vh() * .84 };
@@ -488,7 +532,7 @@
     stopCountdown();
     const w = guard();
     phase = "dealing";
-    if (rotated) { setRotated(false); layoutArch(); void table.offsetWidth; }
+    if (rotated) unrotateInPlace();
     exitBtn.classList.remove("show");
     table.classList.remove("interactive");
     c.el.classList.remove("selected");
