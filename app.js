@@ -93,114 +93,108 @@
     }
   }
 
-  // Fluffy white cumulus, like a daytime photo: a lumpy mass built from domes
-  // ringed by smaller and smaller puffs, soft grey-blue shading in the lower
-  // body, bright white tops, and frayed wisps around the edge. Painted once to
-  // a plain canvas (no SVG filters), so it is instant and then just sits there.
+  // Realistic wispy clouds from layered noise, not stacked circles. Each cloud
+  // is a density field (a few stretched blobs, domain-warped, plus fractal
+  // noise squashed into horizontal streaks) shaded as if lit from above-left:
+  // thick parts under denser air go grey-blue, thin edges glow white and fade
+  // out. It is computed once at low resolution (fast) and the browser's smooth
+  // upscaling gives the soft, blurry look. Every cloud is different.
   function buildClouds() {
     const box = $("#clouds");
     const specs = [
-      { x: -2, y: 4, w: 36, ar: .58 }, { x: 58, y: 7, w: 17, ar: .5 },
-      { x: 40, y: 27, w: 14, ar: .5 }, { x: 74, y: 33, w: 22, ar: .55 },
-      { x: 4, y: 52, w: 28, ar: .56 }, { x: 62, y: 62, w: 30, ar: .58 },
-      { x: 36, y: 74, w: 10, ar: .5 }
+      { x: -4, y: 4, w: 40, ar: .42, wisp: .35 }, { x: 56, y: 6, w: 34, ar: .3, wisp: .8 },
+      { x: 34, y: 25, w: 26, ar: .3, wisp: .6 }, { x: 70, y: 34, w: 30, ar: .36, wisp: .45 },
+      { x: 0, y: 54, w: 36, ar: .34, wisp: .55 }, { x: 58, y: 62, w: 38, ar: .38, wisp: .4 },
+      { x: 28, y: 72, w: 24, ar: .28, wisp: .85 }
     ];
-    const dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3)); // always render sharp
     const rnd = (a, b) => a + Math.random() * (b - a);
+    const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+    const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
     specs.forEach(s => {
-      const wpx = Math.max(150, s.w / 100 * vw());
+      const wpx = Math.max(180, s.w / 100 * vw());
       const hpx = wpx * s.ar;
+      const W = Math.round(Math.min(360, Math.max(160, wpx / 2.4)));
+      const H = Math.round(W * s.ar);
       const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
-      const mix = (a, b) => Math.round(a + (b - a) * low);
-      const shade = [mix(150, 215), mix(172, 165), mix(205, 175)].join(",");
-      const mid   = [mix(215, 255), mix(226, 215), mix(245, 205)].join(",");
-      const white = [255, mix(255, 244), mix(255, 228)].join(",");
+      const mix = (a, b) => a + (b - a) * low;
+      const white = [255, mix(255, 240), mix(255, 222)];
+      const dark  = [mix(138, 206), mix(155, 152), mix(192, 162)];
+
+      // seeded value noise
+      const perm = new Uint8Array(512), vals = new Float32Array(256);
+      const order = Array.from({ length: 256 }, (_, i) => i);
+      for (let i = 255; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      for (let i = 0; i < 512; i++) perm[i] = order[i & 255];
+      for (let i = 0; i < 256; i++) vals[i] = Math.random();
+      const lat = (xi, yi) => vals[perm[perm[xi & 255] + (yi & 255)]];
+      const noise = (x, y) => {
+        const xi = Math.floor(x), yi = Math.floor(y);
+        const fx = x - xi, fy = y - yi;
+        const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+        const a = lat(xi, yi), b = lat(xi + 1, yi), c = lat(xi, yi + 1), d = lat(xi + 1, yi + 1);
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+      };
+      const fbm = (x, y, oct) => {
+        let sum = 0, amp = .5, norm = 0;
+        for (let o = 0; o < oct; o++) { sum += noise(x, y) * amp; norm += amp; x *= 2.03; y *= 2.03; amp *= .5; }
+        return sum / norm;
+      };
+
+      // a few stretched blobs make the overall silhouette, different every time
+      const blobs = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => ({
+        cx: rnd(.25, .75), cy: rnd(.4, .58), rx: rnd(.12, .27), ry: rnd(.1, .2) * (1 - s.wisp * .5)
+      }));
+      const ox = rnd(0, 50), oy = rnd(0, 50);
+
+      const dens = new Float32Array(W * H);
+      for (let py = 0; py < H; py++) {
+        for (let px = 0; px < W; px++) {
+          const u = px / W, v = py / H * s.ar; // keep noise isotropic in real shape
+          const vv0 = py / H;
+          // domain warp pulls the shape into irregular, drifting tendrils
+          const wx = (fbm(u * 3 + ox, v * 6 + oy, 3) - .5) * .32;
+          const wy = (fbm(u * 3 + oy, v * 6 + ox, 3) - .5) * .5;
+          const uu = u + wx, vv = vv0 + wy * .6;
+          let env = 0;
+          for (const b of blobs) {
+            const dx = (uu - b.cx) / b.rx, dy = (vv - b.cy) / b.ry;
+            env = Math.max(env, Math.exp(-(dx * dx + dy * dy)));
+          }
+          // squashed vertically => horizontal streaks, like stretched vapour
+          const n = fbm(uu * 5 + ox, vv * 13 * (.5 + s.ar) + oy, 5);
+          let dd = env * 1.25 + (n - .5) * 1.05 - (.3 + .24 * s.wisp);
+          // fade at the canvas borders so nothing is cut off
+          const bx = smooth(0, .1, u) * smooth(0, .1, 1 - u), by = smooth(0, .12, vv0) * smooth(0, .12, 1 - vv0);
+          dd *= bx * by;
+          dens[py * W + px] = smooth(0, .42 + .35 * s.wisp, dd);
+        }
+      }
 
       const cv = document.createElement("canvas");
-      cv.width = Math.round(wpx * dpr);
-      cv.height = Math.round(hpx * dpr);
+      cv.width = W; cv.height = H;
       cv.className = "cloud";
       cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;filter:blur(${Math.max(1, wpx * .006).toFixed(1)}px);opacity:.85`;
+        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;opacity:.92`;
       const g = cv.getContext("2d");
-      g.scale(dpr, dpr);
-
-      const base = hpx * .78;
-      const puffs = [];
-      // a puff, then smaller puffs around its upper rim, recursively
-      const grow = (x, y, r, depth) => {
-        puffs.push({ x, y, r, d: depth });
-        if (depth === 0) return;
-        const kids = 3 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < kids; i++) {
-          const a = Math.PI * (1.0 + 1.0 * (i + rnd(.1, .9)) / kids); // upper half
-          const kr = r * rnd(.34, .62);
-          const d = r * rnd(.7, .98);
-          const kx = x + Math.cos(a) * d * 1.1, ky = y + Math.sin(a) * d * .85;
-          if (kx > kr && kx < wpx - kr && ky > kr * .6) grow(kx, ky, kr, depth - 1);
+      const img = g.createImageData(W, H);
+      const sx = Math.max(1, Math.round(W / 90)), sy = Math.max(2, Math.round(H / 22));
+      for (let py = 0; py < H; py++) {
+        for (let px = 0; px < W; px++) {
+          const i = py * W + px, d = dens[i];
+          if (d <= 0.002) continue;
+          // sample toward the light (up-left): denser there => this spot is in shade
+          const up = dens[Math.max(0, py - sy) * W + Math.max(0, px - sx)];
+          const sh = clamp01(.28 * d + 2.1 * (up - d) + .12 * (1 - d) * 0);
+          const k = sh * .85;
+          const o = i * 4;
+          img.data[o]     = white[0] + (dark[0] - white[0]) * k;
+          img.data[o + 1] = white[1] + (dark[1] - white[1]) * k;
+          img.data[o + 2] = white[2] + (dark[2] - white[2]) * k;
+          img.data[o + 3] = 255 * d * .92;
         }
-      };
-
-      // a big lump with a lower neighbour or two trailing off, like the photo
-      const n = 2 + Math.floor(Math.random() * 3);
-      let cx = wpx * rnd(.2, .3);
-      for (let i = 0; i < n; i++) {
-        const big = i === 0 ? 1 : rnd(.45, .8);
-        const r = wpx * .2 * big;
-        grow(cx, base - r * rnd(.75, 1), r, 3);
-        cx += r * rnd(1.2, 1.7);
       }
-      // fill the belly so the underside is a soft, solid bank
-      for (let i = 0; i < 9; i++) {
-        const r = wpx * rnd(.06, .11);
-        puffs.push({ x: wpx * rnd(.14, .84), y: base - r * rnd(.2, .7), r, d: 1 });
-      }
-
-      // gaussian-like falloff from many stops: no visible rings or hard edges
-      const STOPS = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
-      const blob = (x, y, r, col, a, soft, sx = 1, rot = 0) => {
-        g.save();
-        g.translate(x, y);
-        g.rotate(rot);
-        g.scale(sx, 1);
-        const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
-        STOPS.forEach(t => grad.addColorStop(t, `rgba(${col},${(a * Math.exp(-3.2 * t * t) * (1 - t * t * t * t)).toFixed(4)})`));
-        g.fillStyle = grad;
-        g.fillRect(-r, -r, r * 2, r * 2);
-        g.restore();
-      };
-      const paint = (col, a, dx, dy, k, soft) =>
-        puffs.forEach(p => blob(p.x + dx, p.y + dy, p.r * k, col, a, soft));
-
-      puffs.sort((p, q) => q.r - p.r); // big first, small crisp puffs on top
-      const u = wpx * .01;
-      paint(shade, .8, u * .8, u * 1.4, 1.1, 0);        // grey-blue shadow side
-      paint(mid, .9, -u * .2, -u * .5, 1, 0);            // soft mid-tone
-      paint(white, 1, -u * 1.2, -u * 2.2, .78, 0);      // bright sunlit tops
-
-      // frayed, feathery edge: tiny faint puffs scattered just outside the mass
-      puffs.forEach(p => {
-        if (p.d > 1) return;
-        const m = p.d === 0 ? 6 : 3;
-        for (let i = 0; i < m; i++) {
-          const a = rnd(Math.PI * .9, Math.PI * 2.1);
-          const dist = p.r * rnd(.9, 1.9);
-          const r = p.r * rnd(.15, .4);
-          // stretched sideways and tilted so they read as feathery streaks
-          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r * rnd(1, 1.6), white, rnd(.2, .45), 0, rnd(2, 4.5), rnd(-.25, .25));
-        }
-      });
-
-      // soften the very bottom so it melts into the sky
-      g.globalCompositeOperation = "destination-out";
-      const cut = g.createLinearGradient(0, base - hpx * .08, 0, base + hpx * .12);
-      cut.addColorStop(0, "rgba(0,0,0,0)");
-      cut.addColorStop(1, "rgba(0,0,0,.95)");
-      g.fillStyle = cut;
-      g.fillRect(0, base - hpx * .08, wpx, hpx);
-      g.globalCompositeOperation = "source-over";
-
+      g.putImageData(img, 0, 0);
       box.appendChild(cv);
     });
   }
