@@ -469,7 +469,44 @@ body {
 #reading .analysis h4 { font-size: 1.1rem; margin-top: 1rem; }
 
 /* ---------- Buy me a coffee ---------- */
+#intro-title {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 6%;
+  z-index: 5;
+  text-align: center;
+  color: #f3d3a6;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .45);
+  pointer-events: none;
+  transition: opacity .7s ease;
+}
+#intro-title h1 {
+  margin: 0;
+  font-family: "Pirata One", "Cinzel Decorative", serif;
+  font-size: clamp(2rem, 5.5vw, 3.8rem);
+  font-weight: 400;
+  letter-spacing: .06em;
+}
+#intro-title p {
+  margin: .4em 0 0;
+  font-family: "IM Fell English", serif;
+  font-style: italic;
+  font-size: clamp(.8rem, 1.5vw, 1rem);
+  letter-spacing: .1em;
+}
+#intro-title.gone { opacity: 0; }
+
 #coffee {
+  position: fixed;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  z-index: 5;
+  margin: 0;
+  transition: opacity .7s ease, transform .2s ease, box-shadow .2s ease;
+}
+#coffee.gone { opacity: 0; pointer-events: none; }
+.coffee {
   display: inline-flex;
   margin: .8rem auto .4rem;
   align-items: center;
@@ -486,8 +523,8 @@ body {
   box-shadow: 0 2px 14px rgba(0, 0, 0, .5);
   transition: transform .2s ease, box-shadow .2s ease;
 }
-#coffee:hover, #coffee:focus-visible { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(255, 221, 0, .45); outline: none; }
-#coffee svg { width: 1.6em; height: 1.6em; }
+.coffee:hover, .coffee:focus-visible { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(255, 221, 0, .45); outline: none; }
+.coffee svg { width: 1.6em; height: 1.6em; }
 
 #reading .classic { font-size: .92rem; color: #b9a6d6; border-left: 2px solid rgba(232, 193, 112, .5); padding-left: .7em; margin-top: .4em; }
 #reading .classic b { color: var(--gold); font-weight: 600; }

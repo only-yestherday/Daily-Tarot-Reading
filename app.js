@@ -168,8 +168,9 @@
 
   // the coffee link is lifted out of the page and re-added below "Start over" with each reading
   const coffeeLink = document.getElementById("coffee");
-  const COFFEE_HTML = coffeeLink.outerHTML;
-  coffeeLink.remove();
+  // the original stays fixed at the bottom right of the first page; a copy goes in the reading
+  const COFFEE_HTML = coffeeLink.outerHTML.replace(' id="coffee"', "");
+  const introTitle = document.getElementById("intro-title");
 
   const cards = DECK.map(c => ({ ...c, reversed: false, el: null }));
   const byId = {};
@@ -730,6 +731,8 @@
   async function runIntro() {
     const w = guard();
     startBtn.classList.add("gone");
+    coffeeLink.classList.add("gone");
+    introTitle.classList.add("gone");
     startBtn.disabled = true;
     await w(400);
     body.classList.add("eclipsing");   // the sun and moon glide together
@@ -781,6 +784,8 @@
     table.classList.remove("notrans");
     panel.innerHTML = "";
     startBtn.classList.remove("gone");
+    coffeeLink.classList.remove("gone");
+    introTitle.classList.remove("gone");
     startBtn.disabled = false;
     phase = "intro";
   }
