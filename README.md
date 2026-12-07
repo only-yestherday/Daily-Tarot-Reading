@@ -1,3 +1,3 @@
 # Tarot Reading
 
-A tarot reading project.
+A tarot reading project by only-yestherday.
