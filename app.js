@@ -111,20 +111,81 @@
   const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
     "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
 
-  // every card back is the gold-foil cat's eye
-  const BACK_ART = drawArt.artist();
+  // every card back is a cute witchy magic circle: peach paper, copper linework
+  function backArt() {
+    const C = "#b5653a", L = "#d9946a", cx = 50, cy = 70;
+    const f = v => (+v).toFixed(2);
+    const pt = (r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+    const poly = (r, n, off = 0, skip = 1, extra = "") => {
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(pt(r, off + (i * skip * 360) / n).map(f).join(","));
+      return `<polygon points="${pts.join(" ")}" fill="none" ${extra}/>`;
+    };
+    const spark = (x, y, r) =>
+      `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z" fill="${C}" stroke="none"/>`;
+    let g = "";
+    // frame
+    g += `<rect x="3.5" y="3.5" width="93" height="133" rx="6" fill="none" stroke-width="1.2"/>`;
+    g += `<rect x="6.5" y="6.5" width="87" height="127" rx="4" fill="none" stroke="${L}" stroke-width=".6"/>`;
+    [[13, 13], [87, 13], [13, 127], [87, 127]].forEach(([x, y]) => { g += spark(x, y, 4.5); });
+    // rings
+    g += `<circle cx="${cx}" cy="${cy}" r="40" fill="none" stroke-width="1.1"/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="37" fill="none" stroke="${L}" stroke-width=".5"/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="25" fill="none" stroke-width=".9"/>`;
+    for (let i = 0; i < 24; i++) {
+      const [x1, y1] = pt(37, i * 15), [x2, y2] = pt(40, i * 15);
+      g += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke-width=".5"/>`;
+    }
+    // star points
+    g += poly(37, 8, 0, 3) + poly(37, 12, 0, 5, `stroke="${L}" stroke-width=".5"`);
+    g += poly(25, 6, 0, 1) + poly(25, 6, 30, 1);
+    for (let i = 0; i < 8; i++) { const [x, y] = pt(32, i * 45 + 22.5); g += spark(f(x), f(y), 2.2); }
+    // sun: rays + soft face
+    for (let i = 0; i < 12; i++) {
+      const [ax, ay] = pt(10.5, i * 30 - 7), [bx, by] = pt(18, i * 30), [dx, dy] = pt(10.5, i * 30 + 7);
+      g += `<path d="M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}L${f(dx)} ${f(dy)}z" fill="${L}" stroke-width=".6"/>`;
+    }
+    g += `<circle cx="${cx}" cy="${cy}" r="10" fill="#f9dcc2" stroke-width="1"/>`;
+    // crescent moon on the outer ring, with a star
+    g += `<circle cx="74" cy="39" r="9.5" fill="#f6d3b8" stroke-width=".9"/>`;
+    g += `<path d="M77 31.5a8 8 0 1 0 0 15a6.4 6.4 0 1 1 0 -15z" fill="${L}" stroke-width=".9"/>`;
+    g += spark(79, 36, 2.6);
+    // stars along the top, moon phases along the bottom
+    g += spark(36, 16, 2.6) + spark(50, 16, 3.6) + spark(64, 16, 2.6);
+    g += `<path d="M37 120.8a3.2 3.2 0 1 1 0 6.4a2.4 2.4 0 1 0 0 -6.4z" fill="${C}" stroke="none"/>`;
+    g += `<circle cx="50" cy="124" r="3.2" fill="${C}" stroke="none"/>`;
+    g += `<path d="M63 120.8a3.2 3.2 0 1 0 0 6.4a2.4 2.4 0 1 1 0 -6.4z" fill="${C}" stroke="none"/>`;
+    // scattered sparkles and a heart
+    [[20, 28, 2.4], [80, 108, 2.4], [22, 106, 1.8], [79, 24, 1.6], [18, 60, 1.6], [83, 82, 1.6]]
+      .forEach(([x, y, r]) => { g += spark(x, y, r); });
+    g += `<path d="M24 38c-2-2.4 -4.6 .4 -2.4 2.6l2.4 2.2l2.4-2.2c2.2-2.2 -.4-5 -2.4-2.6z" fill="${L}" stroke="none"/>`;
+    return `<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" ` +
+      `stroke="${C}" stroke-linecap="round" stroke-linejoin="round">` +
+      `<defs><radialGradient id="bk" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fbe3cf"/><stop offset="1" stop-color="#f1c3a0"/></radialGradient></defs>` +
+      `<rect width="100" height="140" fill="url(#bk)" stroke="none"/>${g}</svg>`;
+  }
+  const BACK_ART = backArt();
+
+  // the coffee link is lifted out of the page and re-added below "Start over" with each reading
+  const coffeeLink = document.getElementById("coffee");
+  const COFFEE_HTML = coffeeLink.outerHTML;
+  coffeeLink.remove();
 
   const cards = DECK.map(c => ({ ...c, reversed: false, el: null }));
   const byId = {};
 
+  // Rider-Waite-Smith scans (steve-p.org/cards/RWSa.html), saved in /images
+  const SUIT_CODE = { pentacles: "P", wands: "W", cups: "C", swords: "S" };
+  const RANK_CODE = ["0A", "02", "03", "04", "05", "06", "07", "08", "09", "10", "J1", "J2", "QU", "KI"];
+  function imageFile(c) {
+    const code = c.arcana === "major"
+      ? "T-" + String(c.number).padStart(2, "0")
+      : SUIT_CODE[c.suit] + "-" + RANK_CODE[c.rank - 1];
+    return `images/sm_RWSa-${code}.webp`;
+  }
+
   function frontHTML(c) {
-    let num;
-    if (c.arcana === "major") num = ROMAN[c.number];
-    else if (c.rank === 1) num = "Ace";
-    else if (c.rank <= 10) num = ROMAN[c.rank];
-    else num = c.rankName;
-    return `<div class="art${c.reversed ? " rev" : ""}">` +
-      `<div class="num">${num}</div><div class="pic">${drawArt(c)}</div><div class="title">${c.name}</div></div>`;
+    return `<img class="rws${c.reversed ? " rev" : ""}" src="${imageFile(c)}" alt="${c.name}" draggable="false">`;
   }
 
   cards.forEach(c => {
@@ -519,6 +580,88 @@
     return out;
   }
 
+  /* ---------- The deeper analysis (closes every reading) ---------- */
+  const SUIT_MIND = {
+    wands: "drive and restlessness: you are fueled by what you want to build or become",
+    cups: "feeling: your heart is doing most of the talking right now",
+    swords: "thinking: your mind is busy weighing, doubting, and replaying",
+    pentacles: "practical concern: security, effort, and what is real and tangible weigh on you"
+  };
+  const SUIT_AREA = {
+    wands: "work, ambition, and creative projects",
+    cups: "love, family, and close friendships",
+    swords: "communication, conflict, and hard truths",
+    pentacles: "money, home, health, and daily routines"
+  };
+  const list = arr => arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1];
+
+  function buildAnalysis(three, cl) {
+    const all = cl ? [...three, cl] : [...three];
+    const [a, b, c] = three;
+    const revs = all.filter(x => x.reversed);
+    const majors = all.filter(x => x.arcana === "major");
+    const courts = all.filter(x => x.arcana !== "major" && x.rank > 10);
+    const tally = {};
+    all.forEach(x => { if (x.suit) tally[x.suit] = (tally[x.suit] || 0) + 1; });
+    const ranked = Object.keys(tally).sort((p, q) => tally[q] - tally[p]);
+
+    // 1. Subconscious patterns and blind spots
+    let pattern = `The first card, <em>${a.name}${a.reversed ? " reversed" : ""}</em>, names the habit that set this story in motion: <em>${keys(a)[0]}</em>. `;
+    if (revs.length) {
+      pattern += `${list(revs.map(x => x.name))} ${revs.length > 1 ? "appear" : "appears"} reversed, which often marks what you are not looking at directly. The blind spot may be <em>${list(revs.map(x => keys(x)[0]))}</em>. `;
+    } else {
+      pattern += "Every card is upright, so little is hidden. The pattern is in plain sight; the work is to admit what you already know. ";
+    }
+    if (a.name === c.name) pattern += "The same card at both ends is a loop: you are being shown a dynamic you keep repeating.";
+    else if (a.suit && a.suit === c.suit) pattern += `The first and last cards share the suit of ${SUIT_NAMES[a.suit]}, so the same theme keeps returning until it is faced.`;
+    else pattern += "Ask yourself where you have felt this before. The cards suggest it is older than this moment.";
+
+    // 2. Emotional and mental state
+    let state = `${b.name}${b.reversed ? " reversed" : ""} sits where you stand now, and it speaks of <em>${list(keys(b).slice(0, 2))}</em>. `;
+    if (ranked.length) {
+      state += `The ${SUIT_NAMES[ranked[0]]} in your spread point to ${SUIT_MIND[ranked[0]]}. `;
+      if (tally.cups && tally.swords) state += "With both Cups and Swords present, head and heart are pulling in different directions. ";
+      else if (!tally.cups && !tally.swords) state += "Neither Cups nor Swords appear, so the feelings and thoughts underneath may be getting less attention than the action on the surface. ";
+    } else {
+      state += "With only Major Arcana in view, this is less about daily moods and more about a deep shift in who you are becoming. ";
+    }
+    state += revs.length > 1 ? "Much of this is felt inward and may not be showing on the outside." : "What you feel and what you show are fairly close to one another.";
+
+    // 3. Relationship and life dynamics
+    let dyn = b.suit
+      ? `The pressure lands in the area of <em>${SUIT_AREA[b.suit]}</em>. `
+      : "The present card is a Major Arcana, so this touches your whole life and sense of self, not one corner of it. ";
+    if (courts.length) dyn += `${list(courts.map(x => x.name))} may stand for real people, or for roles you are playing, in this story. `;
+    else dyn += "No court cards appear, so this is more about your own choices than about another person. ";
+    if (ranked.length > 1) dyn += `Beyond that, the spread touches ${list(ranked.filter(x => x !== b.suit).map(x => SUIT_AREA[x]))}, so expect those areas to be affected too.`;
+    else if (ranked.length === 1) dyn += `Everything runs through one suit, so the story is tightly focused on ${SUIT_AREA[ranked[0]]}.`;
+
+    // 4. Trajectory and choices
+    let path = `If nothing changes, the road leads toward <em>${c.name}${c.reversed ? " reversed" : ""}</em>: <em>${list(keys(c).slice(0, 2))}</em>. `;
+    path += c.reversed
+      ? "The reversal says this is not fixed. It is a warning, and one that can still be answered. "
+      : "Upright, it is a favorable current, though currents still need steering. ";
+    path += `Your choice is between ${a.reversed ? "staying with" : "repeating"} <em>${keys(a)[0]}</em> and moving toward <em>${keys(c)[0]}</em>. `;
+    if (cl) path += `The clarifier, <em>${cl.name}${cl.reversed ? " reversed" : ""}</em>, advises ${cl.reversed ? "caution about" : "leaning into"} <em>${keys(cl)[0]}</em>. `;
+    path += majors.length
+      ? "The Major Arcana here suggest this is a moment to choose deliberately, not drift."
+      : "With no Major Arcana, the outcome is shaped by small, everyday decisions that are fully yours to make.";
+
+    const q = c.reversed
+      ? `What would change if you faced ${keys(c)[0]} instead of letting it run this story?`
+      : `What is one small step you could take this week toward ${keys(c)[0]}?`;
+
+    const block = (title, text) => `<h4>${title}</h4><p>${text}</p>`;
+    return [
+      `<div class="analysis"><div class="divider">✦ ☽ ✦</div><h3>Deeper Analysis</h3>` +
+      block("Patterns and blind spots", pattern) +
+      block("Your emotional and mental state", state) +
+      block("Relationships and life dynamics", dyn) +
+      block("Where this is heading, and your choices", path) +
+      `<p class="question"><b>Sit with this:</b> ${q}</p></div>`
+    ];
+  }
+
   let actions = null; // the button area at the bottom of the reading
 
   // New paragraphs always slot in above the buttons.
@@ -550,10 +693,16 @@
     actions = document.createElement("div");
     actions.id = "actions";
     panel.appendChild(actions);
-    const end = appendRising(["<h2>Your Reading</h2>", ...buildReading(drawn.slice(0, 3))]);
+    const end = appendRising(["<h2>Your Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
     // "Click to clarify" disappears once it has been used; "Start over" stays.
     addButton("Click to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
     addButton("Start over", end + .6, () => run(resetToIntro), "ghost");
+    // the coffee button lives inside the reading, so it comes and goes with the cards
+    const coffee = document.createElement("div");
+    coffee.className = "rise";
+    coffee.style.animationDelay = (end + .9) + "s";
+    coffee.innerHTML = COFFEE_HTML;
+    actions.appendChild(coffee);
     panel.classList.add("open");
   }
 
@@ -564,7 +713,9 @@
     reveal(cl);
     await w(900);
     label(cl, "✧ Clarifier");
-    const end = appendRising(buildClarifier(cl, drawn.slice(0, 3)));
+    // the analysis is rewritten so that it takes the clarifier into account
+    panel.querySelectorAll(".analysis").forEach(n => n.parentElement.remove());
+    const end = appendRising([...buildClarifier(cl, drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3), cl)]);
     const note = document.createElement("p");
     note.className = "note rise";
     note.style.animationDelay = end + "s";
