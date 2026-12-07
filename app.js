@@ -93,9 +93,9 @@
     }
   }
 
-  // Each cloud is painted once onto a canvas from many overlapping soft radial
-  // puffs (shaded body, lit underside, bright rim). No SVG filters, so it is
-  // smooth from the very first frame on every screen size and pixel density.
+  // Each cloud is painted once onto a canvas as a cumulus: a flat-ish base with
+  // irregular billowing towers, built from many soft puffs in three passes
+  // (shadowed underside, body, sun-lit top) plus a few thin wisps at the edges.
   function buildClouds() {
     const box = $("#clouds");
     const specs = [
@@ -103,46 +103,80 @@
       { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
     ];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rnd = (a, b) => a + Math.random() * (b - a);
 
     specs.forEach(s => {
       const wpx = Math.max(160, s.w / 100 * vw());
-      const hpx = wpx * .42;
+      const hpx = wpx * .5;
       const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
-      const rgb = [
-        [110 + 120 * low, 95 + 40 * low, 150 - 20 * low],
-        [255, 130 + 30 * low, 120 - 30 * low],
-        [255, 200 + 20 * low, 170 - 20 * low]
-      ].map(c => c.map(Math.round));
-      const alpha = [.5 + .15 * low, .45 + .15 * low, .35 + .2 * low];
-      // [vertical shift, puff size scale, puff count]
-      const layers = [[0, 1, 15], [.1, .8, 11], [.2, .55, 7]];
+      const mix = (a, b) => Math.round(a + (b - a) * low);
+      const shade = [mix(120, 215), mix(110, 120), mix(165, 140)]; // underside
+      const body  = [mix(215, 255), mix(205, 165), mix(235, 160)];
+      const light = [255, mix(245, 215), mix(250, 185)];
 
       const cv = document.createElement("canvas");
       cv.width = Math.round(wpx * dpr);
       cv.height = Math.round(hpx * dpr);
       cv.className = "cloud";
       cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .42}vw;` +
+        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .5}vw;` +
         `animation-duration:${70 + Math.random() * 60}s;animation-delay:${-Math.random() * 60}s`;
       const g = cv.getContext("2d");
       g.scale(dpr, dpr);
 
-      layers.forEach(([shift, scale, n], j) => {
-        const [r, gr, b] = rgb[j];
-        for (let k = 0; k < n; k++) {
-          const t = (k + .5) / n;
-          const edge = Math.sin(t * Math.PI); // taller puffs toward the middle
-          const px = wpx * (.14 + .72 * t + (Math.random() - .5) * .06);
-          const py = hpx * (.5 + shift - (edge - .5) * .22 + (Math.random() - .5) * .12);
-          const rad = wpx * (.07 + .09 * edge) * scale * (.8 + Math.random() * .4);
-          const grad = g.createRadialGradient(px, py, 0, px, py, rad);
-          grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha[j]})`);
-          grad.addColorStop(.45, `rgba(${r},${gr},${b},${alpha[j] * .55})`);
-          grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
-          g.fillStyle = grad;
-          g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
-        }
+      // random skyline: a few overlapping bumps give uneven towers
+      const bumps = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () =>
+        ({ c: rnd(.2, .8), w: rnd(.12, .28), h: rnd(.45, 1) }));
+      const height = t => Math.min(1, bumps.reduce((m, b) =>
+        Math.max(m, b.h * Math.exp(-Math.pow((t - b.c) / b.w, 2))), 0) + .12);
+      const base = hpx * .78;
+      const puffs = [];
+      for (let k = 0; k < 46; k++) {
+        const t = rnd(.06, .94);
+        const edge = Math.sin(t * Math.PI);
+        const top = height(t) * hpx * .62 * (.5 + .5 * edge);
+        const rad = wpx * rnd(.035, .085) * (.6 + .6 * edge);
+        const cy = base - rnd(rad * .4, Math.max(rad * .6, top));
+        puffs.push({ x: wpx * t, y: cy, r: rad });
+      }
+      puffs.sort((p, q) => q.y - p.y); // low puffs first, towers on top
+
+      const paint = (col, a, dx, dy, grow, soft) => puffs.forEach(p => {
+        const x = p.x + dx, y = p.y + dy, r = p.r * grow;
+        const grad = g.createRadialGradient(x, y, r * soft, x, y, r);
+        grad.addColorStop(0, `rgba(${col},${a})`);
+        grad.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = grad;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
       });
+      paint(shade.join(","), .5, 0, wpx * .012, 1.15, .1);            // shadowed belly
+      paint(body.join(","), .55, 0, -wpx * .004, 1, .25);             // main mass
+      paint(light.join(","), .5, -wpx * .006, -wpx * .018, .72, .2);  // lit tops
+
+      // flatten the bottom into a soft base
+      g.globalCompositeOperation = "destination-out";
+      const cut = g.createLinearGradient(0, base - hpx * .04, 0, base + hpx * .12);
+      cut.addColorStop(0, "rgba(0,0,0,0)");
+      cut.addColorStop(1, "rgba(0,0,0,1)");
+      g.fillStyle = cut;
+      g.fillRect(0, base - hpx * .04, wpx, hpx);
+      g.globalCompositeOperation = "source-over";
+
+      // thin wisps trailing off both sides
+      for (let k = 0; k < 6; k++) {
+        const wx = k % 2 === 0 ? rnd(0, .18) * wpx : rnd(.78, .92) * wpx;
+        const wy = base - rnd(0, hpx * .1);
+        const rx = wpx * rnd(.06, .12), ry = rx * rnd(.12, .2);
+        g.save();
+        g.translate(wx, wy);
+        g.scale(1, ry / rx);
+        const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+        grad.addColorStop(0, `rgba(${body.join(",")},.3)`);
+        grad.addColorStop(1, `rgba(${body.join(",")},0)`);
+        g.fillStyle = grad;
+        g.fillRect(-rx, -rx, rx * 2, rx * 2);
+        g.restore();
+      }
       box.appendChild(cv);
     });
   }
