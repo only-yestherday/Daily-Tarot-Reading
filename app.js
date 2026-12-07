@@ -45,7 +45,7 @@
     const g = archGeometry(), W = window.innerWidth;
     const pos = order.map((c, i) => {
       const t = -g.spread + 2 * g.spread * i / (g.N - 1), th = rad(t);
-      const lift = c === selected ? g.h * .45 : c === hovered ? g.h * .1 : 0;
+      const lift = c === selected ? g.h * .2 : c === hovered ? g.h * .1 : 0;
       return { c, x: g.cx + g.R * Math.sin(th), y: g.cy - g.R * Math.cos(th), t, lift };
     });
     table.classList.add("notrans");
@@ -309,7 +309,7 @@
   function placeInArch(c, i, g) {
     const t = -g.spread + 2 * g.spread * i / (g.N - 1);
     const th = rad(t);
-    const lift = c === selected ? g.h * .45 : c === hovered ? g.h * .1 : 0;
+    const lift = c === selected ? g.h * .2 : c === hovered ? g.h * .1 : 0;
     place(c, g.cx + g.R * Math.sin(th), g.cy - g.R * Math.cos(th), g.w, t, lift);
     setZ(c, i);
   }
