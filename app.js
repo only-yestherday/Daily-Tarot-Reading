@@ -113,7 +113,7 @@
 
   // every card back is a cute witchy magic circle: peach paper, copper linework
   function backArt() {
-    const C = "#b5653a", L = "#d9946a", cx = 50, cy = 70;
+    const C = "#a4562f", L = "#c8825a", cx = 50, cy = 85;
     const f = v => (+v).toFixed(2);
     const pt = (r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
     const poly = (r, n, off = 0, skip = 1, extra = "") => {
@@ -125,9 +125,9 @@
       `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z" fill="${C}" stroke="none"/>`;
     let g = "";
     // frame
-    g += `<rect x="3.5" y="3.5" width="93" height="133" rx="6" fill="none" stroke-width="1.2"/>`;
-    g += `<rect x="6.5" y="6.5" width="87" height="127" rx="4" fill="none" stroke="${L}" stroke-width=".6"/>`;
-    [[13, 13], [87, 13], [13, 127], [87, 127]].forEach(([x, y]) => { g += spark(x, y, 4.5); });
+    g += `<rect x="3.5" y="3.5" width="93" height="163" rx="6" fill="none" stroke-width="1.2"/>`;
+    g += `<rect x="6.5" y="6.5" width="87" height="157" rx="4" fill="none" stroke="${L}" stroke-width=".6"/>`;
+    [[13, 13], [87, 13], [13, 157], [87, 157]].forEach(([x, y]) => { g += spark(x, y, 4.5); });
     // rings
     g += `<circle cx="${cx}" cy="${cy}" r="40" fill="none" stroke-width="1.1"/>`;
     g += `<circle cx="${cx}" cy="${cy}" r="37" fill="none" stroke="${L}" stroke-width=".5"/>`;
@@ -145,24 +145,24 @@
       const [ax, ay] = pt(10.5, i * 30 - 7), [bx, by] = pt(18, i * 30), [dx, dy] = pt(10.5, i * 30 + 7);
       g += `<path d="M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}L${f(dx)} ${f(dy)}z" fill="${L}" stroke-width=".6"/>`;
     }
-    g += `<circle cx="${cx}" cy="${cy}" r="10" fill="#f9dcc2" stroke-width="1"/>`;
+    g += `<circle cx="${cx}" cy="${cy}" r="10" fill="#efc4a2" stroke-width="1"/>`;
     // crescent moon on the outer ring, with a star
-    g += `<circle cx="74" cy="39" r="9.5" fill="#f6d3b8" stroke-width=".9"/>`;
-    g += `<path d="M77 31.5a8 8 0 1 0 0 15a6.4 6.4 0 1 1 0 -15z" fill="${L}" stroke-width=".9"/>`;
-    g += spark(79, 36, 2.6);
+    g += `<circle cx="74" cy="54" r="9.5" fill="#e3ad88" stroke-width=".9"/>`;
+    g += `<path d="M77 46.5a8 8 0 1 0 0 15a6.4 6.4 0 1 1 0 -15z" fill="${L}" stroke-width=".9"/>`;
+    g += spark(79, 51, 2.6);
     // stars along the top, moon phases along the bottom
     g += spark(36, 16, 2.6) + spark(50, 16, 3.6) + spark(64, 16, 2.6);
-    g += `<path d="M37 120.8a3.2 3.2 0 1 1 0 6.4a2.4 2.4 0 1 0 0 -6.4z" fill="${C}" stroke="none"/>`;
-    g += `<circle cx="50" cy="124" r="3.2" fill="${C}" stroke="none"/>`;
-    g += `<path d="M63 120.8a3.2 3.2 0 1 0 0 6.4a2.4 2.4 0 1 1 0 -6.4z" fill="${C}" stroke="none"/>`;
+    g += `<path d="M37 150.8a3.2 3.2 0 1 1 0 6.4a2.4 2.4 0 1 0 0 -6.4z" fill="${C}" stroke="none"/>`;
+    g += `<circle cx="50" cy="154" r="3.2" fill="${C}" stroke="none"/>`;
+    g += `<path d="M63 150.8a3.2 3.2 0 1 0 0 6.4a2.4 2.4 0 1 1 0 -6.4z" fill="${C}" stroke="none"/>`;
     // scattered sparkles and a heart
-    [[20, 28, 2.4], [80, 108, 2.4], [22, 106, 1.8], [79, 24, 1.6], [18, 60, 1.6], [83, 82, 1.6]]
+    [[20, 28, 2.4], [80, 128, 2.4], [22, 126, 1.8], [79, 24, 1.6], [18, 60, 1.6], [83, 82, 1.6]]
       .forEach(([x, y, r]) => { g += spark(x, y, r); });
     g += `<path d="M24 38c-2-2.4 -4.6 .4 -2.4 2.6l2.4 2.2l2.4-2.2c2.2-2.2 -.4-5 -2.4-2.6z" fill="${L}" stroke="none"/>`;
-    return `<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" ` +
+    return `<svg viewBox="0 0 100 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true" ` +
       `stroke="${C}" stroke-linecap="round" stroke-linejoin="round">` +
-      `<defs><radialGradient id="bk" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fbe3cf"/><stop offset="1" stop-color="#f1c3a0"/></radialGradient></defs>` +
-      `<rect width="100" height="140" fill="url(#bk)" stroke="none"/>${g}</svg>`;
+      `<defs><radialGradient id="bk" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#ebbc98"/><stop offset="1" stop-color="#d9a07a"/></radialGradient></defs>` +
+      `<rect width="100" height="170" fill="url(#bk)" stroke="none"/>${g}</svg>`;
   }
   const BACK_ART = backArt();
 
@@ -382,7 +382,7 @@
   }
   function layoutCorner() {
     const g = cornerGeometry();
-    deckRest.forEach((d, i) => { d.el.classList.add("in-deck"); place(d, g.x, g.y - i * .18, g.w, 0); setZ(d, i); });
+    deckRest.forEach((d, i) => { d.el.classList.add("in-deck"); place(d, g.x, g.y - i * .08, g.w, 0); setZ(d, i); });
   }
 
   /* ---------- The reading layout (cascade) ---------- */
