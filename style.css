@@ -195,7 +195,11 @@ body {
   top: 0;
   transform-origin: 50% 50%;
   transition: transform .8s cubic-bezier(.22, .8, .25, 1);
+  will-change: transform;
 }
+.card.buried:not(:first-child) { visibility: hidden; }
+/* freeze the sky's endless animations while the cards move */
+body.animating #stars i, body.animating #corona::before { animation-play-state: paused; }
 #table.fast .card, .card.fast { transition-duration: .22s; }
 #table.notrans .card { transition: none !important; }
 

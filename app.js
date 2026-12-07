@@ -192,7 +192,7 @@
 
   // Cards keep one fixed size and are scaled with the transform, so animating them
   // never triggers layout (animating width/height on 78 cards janks phones and tablets).
-  const BASE_W = 230, BASE_H = BASE_W * 1.7;
+  const BASE_W = window.matchMedia("(pointer: coarse)").matches ? 160 : 230, BASE_H = BASE_W * 1.7;
   function place(c, x, y, w, rot = 0, lift = 0) {
     const s = c.el.style;
     if (!c.sized) {
@@ -252,10 +252,15 @@
   // afterwards with shuffleInPlace, so this is pure theatre.
   async function shuffleShow(ms, w) {
     table.classList.add("fast");
+    body.classList.add("animating");
+    // Only the top few cards are shuffled on screen; the rest stay buried (hidden) so
+    // phones aren't asked to animate and paint 78 layers at once.
+    const K = 24, off = cards.length - K;
+    cards.slice(0, off).forEach(c => c.el.classList.add("buried"));
     try {
-      let vis = [...cards];
+      let vis = cards.slice(off);
       const cw = bigW(), cx = vw() / 2, cy = vh() / 2;
-      const restack = () => vis.forEach((c, i) => { place(c, cx, cy - i * .22, cw, 0); setZ(c, i); });
+      const restack = () => vis.forEach((c, i) => { place(c, cx, cy - (off + i) * .22, cw, 0); setZ(c, 100 + i); });
       const end = performance.now() + ms;
       let k = 0;
       while (performance.now() < end) {
@@ -263,8 +268,8 @@
           // riffle: split in two halves, then interleave
           const half = vis.length >> 1;
           const L = vis.slice(0, half), R = vis.slice(half);
-          L.forEach((c, i) => place(c, cx - cw * .62, cy - i * .22, cw, -7));
-          R.forEach((c, i) => place(c, cx + cw * .62, cy - i * .22, cw, 7));
+          L.forEach((c, i) => place(c, cx - cw * .62, cy - (off + i) * .22, cw, -7));
+          R.forEach((c, i) => place(c, cx + cw * .62, cy - (off + i) * .22, cw, 7));
           await w(240);
           const merged = [];
           while (L.length || R.length) {
@@ -276,11 +281,11 @@
           await w(240);
         } else {
           // overhand cut: pull a packet out and drop it on top
-          const n = 10 + (Math.random() * 16 | 0);
+          const n = 5 + (Math.random() * 7 | 0);
           const start = Math.random() * (vis.length - n) | 0;
           const packet = vis.splice(start, n);
           const dir = Math.random() < .5 ? -1 : 1;
-          packet.forEach((c, i) => { place(c, cx + dir * cw * .8, cy - cw * .15 - i * .22, cw, dir * 10); setZ(c, 200 + i); });
+          packet.forEach((c, i) => { place(c, cx + dir * cw * .8, cy - cw * .15 - (off + i) * .22, cw, dir * 10); setZ(c, 200 + i); });
           await w(190);
           vis = vis.concat(packet);
           restack();
@@ -290,6 +295,7 @@
       }
     } finally {
       table.classList.remove("fast");
+      cards.forEach(c => c.el.classList.remove("buried"));
     }
   }
 
@@ -336,9 +342,11 @@
     await w(200);
     phase = "arch";
     if (wantsRotation() !== rotated) swapFrame(wantsRotation());
-    order.forEach((c, i) => { c.el.style.transitionDelay = (i * 12) + "ms"; c.el.classList.remove("in-deck"); });
+    const stagger = BASE_W < 230 ? 5 : 12;
+    order.forEach((c, i) => { c.el.style.transitionDelay = (i * stagger) + "ms"; c.el.classList.remove("in-deck"); });
     layoutArch();
-    await w(800 + order.length * 12);
+    await w(800 + order.length * stagger);
+    body.classList.remove("animating");
     order.forEach(c => { c.el.style.transitionDelay = ""; });
     table.classList.add("interactive");
     exitBtn.classList.add("show");
@@ -1005,6 +1013,7 @@
   // Back to the very first page: the sun and moon drift apart and the sunset returns.
   async function resetToIntro() {
     gen++;                              // stops anything still animating
+    body.classList.remove("animating");
     stopCountdown();
     const w = guard();
     phase = "resetting";
