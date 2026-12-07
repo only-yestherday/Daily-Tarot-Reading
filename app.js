@@ -193,7 +193,11 @@
 
   // Cards keep one fixed size and are scaled with the transform, so animating them
   // never triggers layout (animating width/height on 78 cards janks phones and tablets).
-  const BASE_W = 230, BASE_H = BASE_W * 1.7;
+  // Phones get a smaller base size: graphics memory grows with the square of it, times 78 cards.
+  const isPhone = window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600;
+  const BASE_W = isPhone ? 150 : 230, BASE_H = BASE_W * 1.7;
+  // captions are scaled along with their card, so they are sized relative to the base
+  document.documentElement.style.setProperty("--card-k", BASE_W / 230);
   function place(c, x, y, w, rot = 0, lift = 0) {
     const s = c.el.style;
     if (!c.sized) {
@@ -213,7 +217,12 @@
     const front = c.el.querySelector(".front");
     front.innerHTML = frontHTML(c);
     const img = front.firstElementChild;
-    const flip = () => c.el.classList.add("flipped");
+    // the card only becomes 3D now, when it actually has to turn over
+    const flip = () => {
+      c.el.classList.add("flipping");
+      void c.el.offsetWidth;
+      c.el.classList.add("flipped");
+    };
     if (img && img.decode) Promise.race([img.decode(), sleep(1500)]).then(flip, flip);
     else flip();
   }
@@ -1059,7 +1068,7 @@
     // put every card back the way it started, while nothing is visible
     table.classList.add("notrans");
     cards.forEach(c => {
-      c.el.classList.remove("flipped", "labeled", "selected", "auto-pick", "fast", "in-deck");
+      c.el.classList.remove("flipping", "flipped", "labeled", "selected", "auto-pick", "fast", "in-deck");
       c.el.querySelector(".front").innerHTML = "";
       c.el.querySelector(".card-label").innerHTML = "";
       c.el.style.transitionDelay = "";

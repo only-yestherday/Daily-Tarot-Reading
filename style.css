@@ -202,11 +202,14 @@ body {
 .card-inner {
   position: absolute;
   inset: 0;
+  transition: transform 1s cubic-bezier(.4, .1, .2, 1);
+}
+/* 3D only for cards being turned over: on all 78 it runs phones out of memory */
+.card.flipping .card-inner {
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
   /* perspective lives in the transform itself: one 3D context per card, not two */
   transform: perspective(1400px) rotateY(0deg);
-  transition: transform 1s cubic-bezier(.4, .1, .2, 1);
 }
 .card.flipped .card-inner { transform: perspective(1400px) rotateY(180deg); }
 
@@ -215,10 +218,10 @@ body {
   inset: 0;
   border-radius: .6em;
   overflow: hidden;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   box-shadow: 0 .25em .9em rgba(0, 0, 0, .55);
 }
+.card.flipping .face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card:not(.flipping) .front { display: none; }
 /* animating 78 blurred shadows at once janks phones, so only fade them once the arch is settled */
 #table.interactive .face { transition: box-shadow .4s ease; }
 /* stacked decks: no drop shadows, or 78 of them pile up into a black blob */
@@ -299,7 +302,7 @@ body {
   width: 110%;
   text-align: center;
   font-family: "Lora", Georgia, serif;
-  font-size: clamp(12px, 1.05vw, 15px);
+  font-size: calc(clamp(12px, 1.05vw, 15px) * var(--card-k, 1));
   line-height: 1.25;
   color: #f6e9ff;
   text-shadow: 0 1px 6px #000, 0 0 10px rgba(0, 0, 0, .8);
@@ -421,7 +424,7 @@ body {
   }
   #reading h2 { margin-top: 0; }
   /* the label is scaled down with its card, so these px are much smaller on screen */
-  .card-label { font-size: 22px; line-height: 1.2; top: calc(100% + 6px); }
+  .card-label { font-size: calc(22px * var(--card-k, 1)); line-height: 1.2; top: calc(100% + 6px * var(--card-k, 1)); }
   #reading p { font-size: 1.06rem; }
 }
 
