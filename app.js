@@ -429,23 +429,20 @@
   }
 
   /* ---------- The corner deck ---------- */
-  // phones and tablets: the deck sits at the left of one row, the four cards follow beside it
+  // phones and tablets: the deck peeks out from behind card I, and all four cards cascade down to the right
   function narrowRow() {
-    // reserve room under the cards for their name labels so the reading panel (bottom 2/3) starts below them
-    const m = vh() * .015, avail = vh() / 3 - 2 * m - 62, gapF = .14;
-    const w = Math.min((vw() * .96) / (5 + 4 * gapF), avail / (1.7 * 1.24), 110);
-    const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
-    const x0 = vw() / 2 - 2 * pitch;
-    const top = m + (avail - h - 2 * s) / 2 + h / 2;
+    // the cascade and its name labels fit in the top third; the reading panel starts right below them
+    const m = vh() * .015, avail = vh() / 3 - 2 * m;
+    const gapF = .06, peekF = .45, stepF = .15, labelF = .5; // all as fractions of the card width
+    const w = Math.min((vw() * .96) / (4 + 3 * gapF + peekF), avail / (1.7 + 3 * stepF + labelF), 150);
+    const h = w * 1.7, pitch = w * (1 + gapF), s = w * stepF;
+    const x0 = vw() / 2 - (3 * pitch + peekF * w) / 2; // centre of the deck
+    const x1 = x0 + peekF * w;                         // centre of card I
+    const top = m + h / 2;
     return {
       w,
       deck: { x: x0, y: top },
-      spots: [
-        { x: x0 + pitch, y: top },
-        { x: x0 + 2 * pitch, y: top + s },
-        { x: x0 + 3 * pitch, y: top + 2 * s },
-        { x: x0 + 4 * pitch, y: top }
-      ]
+      spots: [0, 1, 2, 3].map(i => ({ x: x1 + i * pitch, y: top + i * s }))
     };
   }
   function cornerGeometry() {
@@ -482,6 +479,18 @@
   function layoutReading() {
     const g = readingGeometry();
     drawn.forEach((c, i) => { place(c, g.spots[i].x, g.spots[i].y, g.w, 0); setZ(c, 500 + i); });
+    fitReadingPanel();
+  }
+
+  // phones and tablets: start the reading panel just under the lowest caption
+  function fitReadingPanel() {
+    if (!isNarrow() || !drawn.length) return;
+    const g = narrowRow(), k = g.w / BASE_W;
+    const bottom = Math.max(...drawn.map((c, i) => {
+      const lab = c.el.querySelector(".card-label");
+      return g.spots[i].y - g.w * .85 + (lab.offsetTop + lab.offsetHeight) * k;
+    }));
+    document.documentElement.style.setProperty("--reading-top", Math.ceil(bottom + 4) + "px");
   }
 
   const POSITIONS = ["What Has Shaped This", "Where You Stand", "What Is Unfolding"];
@@ -490,6 +499,7 @@
     c.el.querySelector(".card-label").innerHTML =
       `<b>${title}</b>${c.name}${c.reversed ? " <em>(reversed)</em>" : ""}`;
     c.el.classList.add("labeled");
+    fitReadingPanel();
   }
 
   // Tap a card in the reading (phones/tablets) to zoom in; X or a tap outside closes it.
@@ -983,13 +993,21 @@
     label(cl, "✧ Clarifier");
     // the analysis is rewritten so that it takes the clarifier into account
     panel.querySelectorAll(".analysis").forEach(n => n.parentElement.remove());
+    const before = actions.previousElementSibling; // the new text goes in after this
     const end = appendRising([...buildClarifier(cl, drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3), cl)]);
     const note = document.createElement("p");
     note.className = "note rise";
     note.style.animationDelay = end + "s";
     note.textContent = "For reflection and entertainment. You hold the pen that writes your story.";
     panel.insertBefore(note, actions);
-    setTimeout(() => panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" }), 400);
+    // phones and tablets: bring the clarifier's heading up to just under the cards
+    const heading = before.nextElementSibling.querySelector("h3");
+    setTimeout(() => {
+      const top = isNarrow()
+        ? panel.scrollTop + heading.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8
+        : panel.scrollHeight;
+      panel.scrollTo({ top, behavior: "smooth" });
+    }, 400);
   }
 
   /* ------------------------------------------------------------------
