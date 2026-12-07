@@ -309,8 +309,16 @@
   function placeInArch(c, i, g) {
     const t = -g.spread + 2 * g.spread * i / (g.N - 1);
     const th = rad(t);
-    const lift = c === selected ? g.h * .2 : c === hovered ? g.h * .1 : 0;
-    place(c, g.cx + g.R * Math.sin(th), g.cy - g.R * Math.cos(th), g.w, t, lift);
+    let lift = c === selected ? g.h * .2 : c === hovered ? g.h * .1 : 0;
+    const x = g.cx + g.R * Math.sin(th), y = g.cy - g.R * Math.cos(th);
+    // end cards point sideways: keep the lifted card fully on screen
+    const ext = Math.abs(Math.cos(th)) * g.w / 2 + Math.abs(Math.sin(th)) * g.h / 2 + 4;
+    const dx = Math.sin(th);
+    if (lift && Math.abs(dx) > .01) {
+      const room = dx > 0 ? vw() - ext - x : x - ext;
+      lift = Math.max(0, Math.min(lift, room / Math.abs(dx)));
+    }
+    place(c, x, y, g.w, t, lift);
     setZ(c, i);
   }
 
