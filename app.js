@@ -460,7 +460,26 @@
   }
 
   /* ---------- The corner deck ---------- */
+  // phones and tablets: the deck sits at the left of one row, the four cards follow beside it
+  function narrowRow() {
+    const m = vh() * .015, avail = vh() / 3 - 2 * m, gapF = .14;
+    const w = Math.min((vw() * .94) / (5 + 4 * gapF), avail / (1.7 * 1.24), 100) * .9;
+    const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
+    const x0 = vw() / 2 - 2 * pitch;
+    const top = m + (avail - h - 2 * s) / 2 + h / 2;
+    return {
+      w,
+      deck: { x: x0, y: top + s },
+      spots: [
+        { x: x0 + pitch, y: top },
+        { x: x0 + 2 * pitch, y: top + s },
+        { x: x0 + 3 * pitch, y: top + 2 * s },
+        { x: x0 + 4 * pitch, y: top }
+      ]
+    };
+  }
   function cornerGeometry() {
+    if (isNarrow()) { const r = narrowRow(); return { w: r.w, x: r.deck.x, y: r.deck.y }; }
     const w = clamp(vw() * .09, 44, 78);
     return { w, x: 22 + w / 2, y: 22 + w * .85 + 14 };
   }
@@ -475,21 +494,7 @@
   function readingGeometry() {
     let w, region;
     if (isNarrow()) {
-      // phones and tablets: four cards side by side (no overlap) inside the top third
-      const m = vh() * .015, avail = vh() / 3 - 2 * m, gapF = .14;
-      w = Math.min((vw() * .94) / (4 + 3 * gapF), avail / (1.7 * 1.24), 120);
-      const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
-      const x0 = vw() / 2 - 1.5 * pitch;
-      const top = m + (avail - h - 2 * s) / 2 + h / 2;
-      return {
-        w,
-        spots: [
-          { x: x0, y: top },
-          { x: x0 + pitch, y: top + s },
-          { x: x0 + 2 * pitch, y: top + 2 * s },
-          { x: x0 + 3 * pitch, y: top }
-        ]
-      };
+      return narrowRow();
     } else {
       w = Math.min(vw() * .11, vh() * .19, 170);
       region = { x0: vw() * .07, x1: vw() * .55, y0: vh() * .08, y1: vh() * .84 };
