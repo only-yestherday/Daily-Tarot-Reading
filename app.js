@@ -475,20 +475,19 @@
   function readingGeometry() {
     let w, region;
     if (isNarrow()) {
-      // phones and tablets: all the cards stay inside the top third, the reading gets the rest
-      w = Math.min(vw() * .18, vh() * .075, 110);
-      const m = vh() * .015, half = w * .85;
-      const y0 = m + half, y1 = vh() / 3 - m - half;
-      // tight cascade (cards overlap), centered, with the fourth card beside it
-      const step = w * .7, gap = w * 1.05;
-      const x0 = vw() / 2 - (2 * step + gap) / 2;
+      // phones and tablets: four cards side by side (no overlap) inside the top third
+      const m = vh() * .015, avail = vh() / 3 - 2 * m, gapF = .14;
+      w = Math.min((vw() * .94) / (4 + 3 * gapF), avail / (1.7 * 1.24), 120);
+      const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
+      const x0 = vw() / 2 - 1.5 * pitch;
+      const top = m + (avail - h - 2 * s) / 2 + h / 2;
       return {
         w,
         spots: [
-          { x: x0, y: y0 },
-          { x: x0 + step, y: (y0 + y1) / 2 },
-          { x: x0 + 2 * step, y: y1 },
-          { x: x0 + 2 * step + gap, y: y0 }
+          { x: x0, y: top },
+          { x: x0 + pitch, y: top + s },
+          { x: x0 + 2 * pitch, y: top + 2 * s },
+          { x: x0 + 3 * pitch, y: top }
         ]
       };
     } else {
