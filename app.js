@@ -1,0 +1,637 @@
+(() => {
+  "use strict";
+
+  const $ = sel => document.querySelector(sel);
+  const body = document.body;
+  const table = $("#table");
+  const hint = $("#hint");
+  const panel = $("#reading");
+  const startBtn = $("#start-btn");
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rad = deg => deg * Math.PI / 180;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const vw = () => window.innerWidth;
+  const vh = () => window.innerHeight;
+
+  /* ------------------------------------------------------------------
+   * True randomness for the cards: the browser's cryptographic random
+   * generator, with rejection sampling so every card is equally likely.
+   * ------------------------------------------------------------------ */
+  function randInt(n) {
+    const limit = Math.floor(0x100000000 / n) * n;
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return buf[0] % n;
+  }
+  function shuffleInPlace(arr) { // Fisher–Yates
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  /* ------------------------------------------------------------------
+   * Sky: stars and realistic clouds
+   * ------------------------------------------------------------------ */
+  function buildStars() {
+    const box = $("#stars");
+    const count = clamp(Math.round(vw() * vh() / 5500), 90, 280);
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("i");
+      const big = Math.random() < .08;
+      const size = big ? 2.6 + Math.random() * 1.6 : .8 + Math.random() * 1.6;
+      if (big) s.className = "big";
+      s.style.cssText =
+        `left:${Math.random() * 100}%;top:${Math.random() * 100}%;` +
+        `width:${size}px;height:${size}px;` +
+        `animation-duration:${1.6 + Math.random() * 3.5}s;animation-delay:${-Math.random() * 5}s`;
+      box.appendChild(s);
+    }
+  }
+
+  // Each cloud = three soft layers (body, lit underside, bright rim), each
+  // distorted by its own SVG turbulence filter so no two clouds look alike.
+  function buildClouds() {
+    const defs = $("#cloud-defs");
+    const box = $("#clouds");
+    const svgNS = "http://www.w3.org/2000/svg";
+    const specs = [
+      { x: -8, y: 5, w: 34 }, { x: 52, y: 2, w: 30 }, { x: 22, y: 22, w: 22 },
+      { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
+    ];
+    const layers = [
+      { name: "body", inset: [0, 0, 0, 0], oct: 4, disp: .34, blur: .035 },
+      { name: "under", inset: [14, 8, -6, 8], oct: 3, disp: .3, blur: .045 },
+      { name: "rim", inset: [34, 18, -10, 20], oct: 2, disp: .2, blur: .05 }
+    ];
+
+    specs.forEach((s, i) => {
+      const wpx = s.w / 100 * vw();
+      const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
+      const colors = [
+        `rgba(${Math.round(110 + 120 * low)},${Math.round(95 + 40 * low)},${Math.round(150 - 20 * low)},${.5 + .15 * low})`,
+        `rgba(255,${Math.round(130 + 30 * low)},${Math.round(120 - 30 * low)},${.45 + .15 * low})`,
+        `rgba(255,${Math.round(200 + 20 * low)},${Math.round(170 - 20 * low)},${.35 + .2 * low})`
+      ];
+
+      const cloud = document.createElement("div");
+      cloud.className = "cloud";
+      cloud.style.cssText =
+        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .34}vw;` +
+        `animation-duration:${70 + Math.random() * 60}s;animation-delay:${-Math.random() * 60}s`;
+
+      layers.forEach((L, j) => {
+        const id = `cloud-${i}-${L.name}`;
+        const f = document.createElementNS(svgNS, "filter");
+        f.setAttribute("id", id);
+        f.setAttribute("x", "-40%"); f.setAttribute("y", "-60%");
+        f.setAttribute("width", "180%"); f.setAttribute("height", "220%");
+        f.innerHTML =
+          `<feTurbulence type="fractalNoise" baseFrequency="${(6 / wpx).toFixed(4)}" numOctaves="${L.oct}" seed="${Math.floor(Math.random() * 1000)}" result="noise"/>` +
+          `<feGaussianBlur in="SourceGraphic" stdDeviation="${(wpx * L.blur).toFixed(1)}" result="soft"/>` +
+          `<feDisplacementMap in="soft" in2="noise" scale="${(wpx * L.disp).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>`;
+        defs.appendChild(f);
+
+        const layer = document.createElement("div");
+        const [t, r, b, l] = L.inset;
+        layer.style.cssText =
+          `top:${t}%;right:${r}%;bottom:${b}%;left:${l}%;background:${colors[j]};filter:url(#${id})`;
+        cloud.appendChild(layer);
+      });
+      box.appendChild(cloud);
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * Cards
+   * ------------------------------------------------------------------ */
+  const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
+    "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
+  const COURT_MARK = { 11: "✦", 12: "♞", 13: "♛", 14: "♚" };
+
+  const cards = DECK.map(c => ({ ...c, reversed: false, el: null }));
+  const byId = {};
+
+  function frontHTML(c) {
+    let num, emblem;
+    if (c.arcana === "major") {
+      num = ROMAN[c.number];
+      emblem = `<div class="ring"><span class="glyph">${c.glyph}&#xFE0E;</span></div>`;
+    } else {
+      const icon = `<svg aria-hidden="true"><use href="#i-${c.suit}"/></svg>`;
+      if (c.rank === 1) {
+        num = "Ace";
+        emblem = `<div class="ace">${icon}</div>`;
+      } else if (c.rank <= 10) {
+        num = ROMAN[c.rank];
+        const cols = c.rank <= 3 ? 1 : c.rank === 9 ? 3 : 2;
+        emblem = `<div class="pips" style="--cols:${cols}">${icon.repeat(c.rank)}</div>`;
+      } else {
+        num = c.rankName;
+        emblem = `<div class="court"><span class="mark">${COURT_MARK[c.rank]}&#xFE0E;</span>${icon}</div>`;
+      }
+    }
+    return `<div class="art s-${c.suit || "major"}${c.reversed ? " rev" : ""}">` +
+      `<div class="num">${num}</div><div class="emblem">${emblem}</div><div class="title">${c.name}</div></div>`;
+  }
+
+  cards.forEach(c => {
+    const el = document.createElement("div");
+    el.className = "card";
+    el.dataset.id = c.id;
+    el.innerHTML =
+      `<div class="card-inner"><div class="face back"></div><div class="face front"></div></div>` +
+      `<div class="card-label"></div>`;
+    c.el = el;
+    byId[c.id] = c;
+    table.appendChild(el);
+  });
+
+  function place(c, x, y, w, rot = 0, lift = 0) {
+    const h = w * 1.7;
+    const s = c.el.style;
+    s.width = w + "px";
+    s.height = h + "px";
+    s.fontSize = (w / 10) + "px";
+    s.transform = `translate(${x - w / 2}px, ${y - h / 2}px) rotate(${rot}deg) translateY(${-lift}px)`;
+  }
+  const setZ = (c, z) => { c.el.style.zIndex = z; };
+
+  function reveal(c) {
+    c.el.querySelector(".front").innerHTML = frontHTML(c);
+    c.el.classList.add("flipped");
+  }
+
+  function setHint(text) {
+    if (!text) { hint.classList.remove("show"); return; }
+    hint.textContent = text;
+    hint.classList.add("show");
+  }
+
+  /* ---------- State ---------- */
+  let phase = "intro";      // intro → stack → arch → reading
+  let order = [...cards];   // the truly shuffled deck
+  let selected = null;
+  let hovered = null;
+  let drawn = [];           // cards dealt into the reading
+  let deckRest = [];        // cards left in the corner deck
+  let loopToken = 0;        // stops the corner-deck shuffle loop
+
+  /* ---------- Stack in the center ---------- */
+  const bigW = () => Math.min(vw() * .38, vh() * .34, 230);
+
+  function layoutStack(list) {
+    list.forEach(c => c.el.classList.add("in-deck"));
+    const w = bigW();
+    list.forEach((c, i) => { place(c, vw() / 2, vh() / 2 - i * .22, w, 0); setZ(c, i); });
+  }
+
+  // The visible shuffle (cuts and riffles). The real randomness happens
+  // afterwards with shuffleInPlace, so this is pure theatre.
+  async function shuffleShow(ms) {
+    table.classList.add("fast");
+    let vis = [...cards];
+    const w = bigW(), cx = vw() / 2, cy = vh() / 2;
+    const restack = () => vis.forEach((c, i) => { place(c, cx, cy - i * .22, w, 0); setZ(c, i); });
+    const end = performance.now() + ms;
+    let k = 0;
+    while (performance.now() < end) {
+      if (k % 3 === 2) {
+        // riffle: split in two halves, then interleave
+        const half = vis.length >> 1;
+        const L = vis.slice(0, half), R = vis.slice(half);
+        L.forEach((c, i) => place(c, cx - w * .62, cy - i * .22, w, -7));
+        R.forEach((c, i) => place(c, cx + w * .62, cy - i * .22, w, 7));
+        await sleep(380);
+        const merged = [];
+        while (L.length || R.length) {
+          const from = (!R.length || (L.length && Math.random() < .5)) ? L : R;
+          merged.push(...from.splice(0, 1 + (Math.random() * 3 | 0)));
+        }
+        vis = merged;
+        restack();
+        await sleep(380);
+      } else {
+        // overhand cut: pull a packet out and drop it on top
+        const n = 10 + (Math.random() * 16 | 0);
+        const start = Math.random() * (vis.length - n) | 0;
+        const packet = vis.splice(start, n);
+        const dir = Math.random() < .5 ? -1 : 1;
+        packet.forEach((c, i) => { place(c, cx + dir * w * .8, cy - w * .15 - i * .22, w, dir * 10); setZ(c, 200 + i); });
+        await sleep(300);
+        vis = vis.concat(packet);
+        restack();
+        await sleep(300);
+      }
+      k++;
+    }
+    table.classList.remove("fast");
+  }
+
+  /* ---------- The arch ---------- */
+  const archW = () => clamp(Math.min(vw() * .07, vh() * .1), 40, 92);
+
+  function archGeometry() {
+    const N = order.length, w = archW(), h = w * 1.7;
+    const portrait = vw() < vh();
+    const spread = portrait ? 100 : 62; // half-angle in degrees
+    const topY = Math.max(vh() * (portrait ? .34 : .27), h / 2 + 90);
+    let R = (vw() * .46 - w / 2) / Math.sin(rad(Math.min(spread, 90)));
+    R = Math.min(R, (vh() - h * .7 - 24 - topY) / (1 - Math.cos(rad(spread))));
+    return { N, w, h, spread, R, cx: vw() / 2, cy: topY + R };
+  }
+
+  function placeInArch(c, i, g) {
+    const t = -g.spread + 2 * g.spread * i / (g.N - 1);
+    const th = rad(t);
+    const lift = c === selected ? g.h * .45 : c === hovered ? g.h * .1 : 0;
+    place(c, g.cx + g.R * Math.sin(th), g.cy - g.R * Math.cos(th), g.w, t, lift);
+    setZ(c, i);
+  }
+
+  function layoutArch() {
+    const g = archGeometry();
+    order.forEach((c, i) => placeInArch(c, i, g));
+  }
+  function refreshArchCard(c) {
+    if (!c) return;
+    placeInArch(c, order.indexOf(c), archGeometry());
+  }
+
+  async function shuffleAndSpread() {
+    phase = "stack";
+    setHint("Shuffling the deck…");
+    await shuffleShow(4200);
+
+    // Real, unbiased shuffle — and roughly one card in three lands upside down.
+    order = shuffleInPlace([...cards]);
+    order.forEach(c => { c.reversed = randInt(3) === 0; });
+
+    setHint("");
+    await sleep(300);
+    phase = "arch";
+    order.forEach((c, i) => { c.el.style.transitionDelay = (i * 14) + "ms"; c.el.classList.remove("in-deck"); });
+    layoutArch();
+    await sleep(900 + order.length * 14);
+    order.forEach(c => { c.el.style.transitionDelay = ""; });
+    table.classList.add("interactive");
+    setHint("Choose the card that calls to you");
+  }
+
+  table.addEventListener("click", e => {
+    if (phase !== "arch") return;
+    const el = e.target.closest(".card");
+    if (!el) return;
+    const c = byId[el.dataset.id];
+    if (c === selected) { chooseCard(c); return; }
+    const prev = selected;
+    if (prev) prev.el.classList.remove("selected");
+    selected = c;
+    c.el.classList.add("selected");
+    refreshArchCard(prev);
+    refreshArchCard(c);
+    setHint("Tap it again to choose this card, or pick another");
+  });
+
+  if (window.matchMedia("(hover: hover)").matches) {
+    table.addEventListener("mouseover", e => {
+      if (phase !== "arch") return;
+      const el = e.target.closest(".card");
+      const c = el ? byId[el.dataset.id] : null;
+      if (c === hovered) return;
+      const prev = hovered;
+      hovered = c;
+      refreshArchCard(prev);
+      refreshArchCard(c);
+    });
+    table.addEventListener("mouseleave", () => {
+      if (phase !== "arch" || !hovered) return;
+      const prev = hovered;
+      hovered = null;
+      refreshArchCard(prev);
+    });
+  }
+
+  /* ---------- The corner deck ---------- */
+  function cornerGeometry() {
+    const w = clamp(vw() * .09, 44, 78);
+    return { w, x: 22 + w / 2, y: 22 + w * .85 + 14 };
+  }
+  function layoutCorner() {
+    const g = cornerGeometry();
+    deckRest.forEach((d, i) => { d.el.classList.add("in-deck"); place(d, g.x, g.y - i * .18, g.w, 0); setZ(d, i); });
+  }
+
+  // Keeps the corner deck gently shuffling for as long as the reading is open.
+  async function deckLoop() {
+    const token = ++loopToken;
+    while (token === loopToken) {
+      const n = deckRest.length;
+      if (n < 6) { await sleep(600); continue; }
+      const g = cornerGeometry();
+      const k = 3 + (Math.random() * 4 | 0);
+      const start = Math.random() * (n - k) | 0;
+      const packet = deckRest.slice(start, start + k);
+      const dir = Math.random() < .5 ? 1 : .6;
+      packet.forEach((d, i) => {
+        d.el.classList.add("fast");
+        place(d, g.x + g.w * .6 * dir, g.y - g.w * .12 - i * .5, g.w, 9 * dir);
+        setZ(d, 300 + i);
+      });
+      await sleep(340);
+      if (token !== loopToken) break;
+      deckRest = deckRest.filter(d => !packet.includes(d)).concat(packet.filter(d => deckRest.includes(d)));
+      layoutCorner();
+      await sleep(420);
+      packet.forEach(d => d.el.classList.remove("fast"));
+    }
+  }
+
+  /* ---------- The reading layout (cascade) ---------- */
+  const isNarrow = () => vw() < 820 || vw() < vh() * .9;
+
+  function readingGeometry() {
+    let w, region;
+    if (isNarrow()) {
+      w = Math.min(vw() * .2, vh() * .1, 120);
+      region = { x0: vw() * .14, x1: vw() * .96, y0: vh() * .04, y1: vh() * .44 };
+    } else {
+      w = Math.min(vw() * .11, vh() * .19, 170);
+      region = { x0: vw() * .07, x1: vw() * .55, y0: vh() * .08, y1: vh() * .84 };
+    }
+    // three cards cascade top-left → bottom-right; the clarifier sits in the open top-right corner
+    const spots = [[.22, .22], [.5, .5], [.78, .78], [.84, .19]];
+    return {
+      w,
+      spots: spots.map(([fx, fy]) => ({
+        x: region.x0 + (region.x1 - region.x0) * fx,
+        y: region.y0 + (region.y1 - region.y0) * fy
+      }))
+    };
+  }
+  function layoutReading() {
+    const g = readingGeometry();
+    drawn.forEach((c, i) => { place(c, g.spots[i].x, g.spots[i].y, g.w, 0); setZ(c, 500 + i); });
+  }
+
+  const POSITIONS = ["What Has Shaped This", "Where You Stand", "What Is Unfolding"];
+
+  function label(c, title) {
+    c.el.querySelector(".card-label").innerHTML =
+      `<b>${title}</b>${c.name}${c.reversed ? " <em>(reversed)</em>" : ""}`;
+    c.el.classList.add("labeled");
+  }
+
+  function drawFromDeck() {
+    const d = deckRest.splice(randInt(deckRest.length), 1)[0];
+    d.el.classList.remove("in-deck");
+    drawn.push(d);
+    setZ(d, 500 + drawn.length);
+    layoutCorner();
+    layoutReading();
+    return d;
+  }
+
+  async function chooseCard(c) {
+    phase = "dealing";
+    table.classList.remove("interactive");
+    c.el.classList.remove("selected");
+    selected = hovered = null;
+    setHint("");
+
+    drawn = [c];
+    deckRest = order.filter(x => x !== c);
+
+    // the rest of the deck gathers into the top-left corner
+    deckRest.forEach((d, i) => { d.el.style.transitionDelay = (i * 7) + "ms"; });
+    layoutCorner();
+    setZ(c, 500);
+    place(c, vw() / 2, vh() / 2, bigW(), 0);
+    await sleep(1000);
+    deckRest.forEach(d => { d.el.style.transitionDelay = ""; });
+
+    reveal(c);
+    await sleep(2200);
+    deckLoop();
+
+    // cascade: the chosen card moves to the top-left spot…
+    phase = "reading";
+    layoutReading();
+    await sleep(1100);
+    label(c, "I · " + POSITIONS[0]);
+
+    // …and two more come out of the deck at random
+    for (let k = 1; k <= 2; k++) {
+      const d = drawFromDeck();
+      await sleep(900);
+      reveal(d);
+      await sleep(900);
+      label(d, ["I", "II", "III"][k] + " · " + POSITIONS[k]);
+      await sleep(400);
+    }
+
+    await sleep(500);
+    showReading();
+  }
+
+  /* ------------------------------------------------------------------
+   * Interpretation
+   * ------------------------------------------------------------------ */
+  const ELEMENT = { wands: "fire", cups: "water", swords: "air", pentacles: "earth" };
+  const SUIT_THEME = {
+    wands: "The fire of Wands burns strongly here: passion, ambition, and the drive to create sit at the heart of this reading.",
+    cups: "The waters of Cups run deep here: this reading is about feelings, love, and what the heart truly wants.",
+    swords: "Swords cut through this spread: thoughts, truth, and conflict lie at its center.",
+    pentacles: "The earth of Pentacles grounds this reading: work, money, home, and the body are where it all plays out."
+  };
+  const ELEMENT_PAIRS = {
+    "fire+water": "Fire meets water between where you stand and where you are headed. Passion and emotion may clash or make steam, so let each temper the other.",
+    "air+fire": "Air feeds fire between where you stand and where you are headed. Your ideas can fan passion into real action.",
+    "earth+fire": "Fire meets earth between where you stand and where you are headed. Inspiration needs grounding in practical steps if it is to last.",
+    "air+water": "Water meets air between where you stand and where you are headed. Heart and mind must learn to speak to one another.",
+    "earth+water": "Water nourishes earth between where you stand and where you are headed. Feelings, given time, can grow into something you can hold.",
+    "air+earth": "Air meets earth between where you stand and where you are headed. Good ideas must be given a body in the real world."
+  };
+
+  const keys = c => (c.reversed ? c.rev : c.up);
+  const meaning = c => (c.reversed ? c.revText : c.upText);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function buildReading(three) {
+    const out = [];
+    const majors = three.filter(c => c.arcana === "major").length;
+    const revs = three.filter(c => c.reversed).length;
+
+    let opening = [
+      "No Major Arcana appear. This matter rests in your own hands, shaped by everyday choices rather than fate.",
+      "One Major Arcana card anchors the spread, marking the place where fate touches daily life.",
+      "Two Major Arcana appear, a sign that larger forces are at work behind everyday events.",
+      "Three Major Arcana! This is no passing moment. Destiny itself is speaking, and the lesson is a soul-deep one."
+    ][majors];
+
+    const suitCount = {};
+    three.forEach(c => { if (c.suit) suitCount[c.suit] = (suitCount[c.suit] || 0) + 1; });
+    const dominant = Object.keys(suitCount).find(s => suitCount[s] >= 2);
+    if (dominant) opening += " " + SUIT_THEME[dominant];
+
+    opening += " " + [
+      "Every card stands upright, so energy flows freely and the path is open.",
+      "One card is reversed, pointing to a single place where energy is blocked or turned inward.",
+      "Two cards are reversed. Much of this story is unfolding inside you, waiting to be released.",
+      "All three cards are reversed. The forces here are hidden, delayed, or turned inward, so the work begins within."
+    ][revs];
+    out.push(`<p>${opening}</p>`);
+
+    three.forEach((c, i) => {
+      out.push(
+        `<h3>${["I", "II", "III"][i]} · ${POSITIONS[i]}</h3>` +
+        `<h4>${c.name}${c.reversed ? ", reversed" : ""}</h4>` +
+        `<p>${meaning(c)}</p>` +
+        `<p class="keys">${cap(keys(c).join(" · "))}</p>`
+      );
+    });
+
+    const [a, b, c] = three;
+    let together =
+      `Read together, the cards tell a story that moves from <em>${keys(a)[0]}</em>, ` +
+      `through <em>${keys(b)[0]}</em>, toward <em>${keys(c)[0]}</em>. `;
+    if (!a.reversed && !c.reversed) together += "The current flows cleanly from beginning to end; trust its direction.";
+    else if (a.reversed && !c.reversed) together += "What was once blocked is opening up. This reading curves toward release.";
+    else if (!a.reversed && c.reversed) together += "Take care: the good momentum of the past could stall unless you tend to what the final card asks of you.";
+    else together += "Old patterns are echoing forward, and breaking them is the key to changing this story.";
+
+    if (b.suit && c.suit && ELEMENT[b.suit] !== ELEMENT[c.suit]) {
+      const pair = [ELEMENT[b.suit], ELEMENT[c.suit]].sort().join("+");
+      together += " " + ELEMENT_PAIRS[pair];
+    }
+    together += c.reversed
+      ? ` The final word belongs to ${c.name}: be watchful of ${keys(c)[0]}, and meet it with honesty.`
+      : ` The final word belongs to ${c.name}: lean into ${keys(c)[0]}, and let it carry you.`;
+
+    out.push(`<div class="divider">✦ ☽ ✦</div><h3>The Cards Together</h3><p>${together}</p>`);
+    return out;
+  }
+
+  function buildClarifier(cl, three) {
+    const last = three[2];
+    const out = [];
+    out.push(
+      `<div class="divider">✦ ☽ ✦</div><h3>✧ The Clarifying Card</h3>` +
+      `<h4>${cl.name}${cl.reversed ? ", reversed" : ""}</h4>` +
+      `<p>${meaning(cl)}</p>` +
+      `<p class="keys">${cap(keys(cl).join(" · "))}</p>`
+    );
+    let text =
+      `This card sheds light on ${last.name}. Where that card speaks of <em>${keys(last)[0]}</em>, ` +
+      `this one ${cl.reversed ? "warns of" : "adds"} <em>${keys(cl)[0]}</em> and <em>${keys(cl)[1]}</em>.`;
+    if (cl.arcana === "major") {
+      text += " A Major Arcana card as the clarifier says this matter is bigger than it looks. Trust the turning.";
+    } else if (three.some(t => t.suit === cl.suit)) {
+      text += ` It shares the suit of ${SUIT_NAMES[cl.suit]} with your spread, strengthening that thread.`;
+    }
+    text += cl.reversed
+      ? ` Its counsel: before going further, face ${keys(cl)[0]} honestly.`
+      : ` Its counsel is clear: move forward with ${keys(cl)[0]}.`;
+    out.push(`<p>${text}</p>`);
+    return out;
+  }
+
+  function appendRising(htmlParts, startDelay = 0) {
+    htmlParts.forEach((html, i) => {
+      const div = document.createElement("div");
+      div.className = "rise";
+      div.style.animationDelay = (startDelay + i * 0.7) + "s";
+      div.innerHTML = html;
+      panel.appendChild(div);
+    });
+    return startDelay + htmlParts.length * 0.7;
+  }
+
+  function addButton(text, delay, onClick) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "magic-btn rise";
+    btn.style.animationDelay = delay + "s";
+    btn.textContent = text;
+    btn.addEventListener("click", () => { btn.disabled = true; onClick(); }, { once: true });
+    panel.appendChild(btn);
+    return btn;
+  }
+
+  function showReading() {
+    panel.innerHTML = "";
+    panel.scrollTop = 0;
+    const end = appendRising(["<h2>Your Reading</h2>", ...buildReading(drawn.slice(0, 3))]);
+    addButton("Click for more", end + .3, drawClarifier);
+    panel.classList.add("open");
+  }
+
+  async function drawClarifier() {
+    const cl = drawFromDeck();
+    await sleep(900);
+    reveal(cl);
+    await sleep(900);
+    label(cl, "✧ Clarifier");
+    const end = appendRising(buildClarifier(cl, drawn.slice(0, 3)));
+    const note = document.createElement("p");
+    note.className = "note rise";
+    note.style.animationDelay = end + "s";
+    note.textContent = "For reflection and entertainment. You hold the pen that writes your story.";
+    panel.appendChild(note);
+    addButton("Begin a new reading", end + .4, newReading);
+    setTimeout(() => panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" }), 400);
+  }
+
+  async function newReading() {
+    phase = "dealing";
+    loopToken++;
+    panel.classList.remove("open");
+    cards.forEach(c => c.el.classList.remove("flipped", "labeled", "selected", "fast"));
+    await sleep(1000);
+    cards.forEach(c => { c.el.querySelector(".front").innerHTML = ""; });
+    drawn = [];
+    deckRest = [];
+    layoutStack(cards);
+    await sleep(1000);
+    await shuffleAndSpread();
+  }
+
+  /* ------------------------------------------------------------------
+   * Intro: sunset → eclipse → night
+   * ------------------------------------------------------------------ */
+  startBtn.addEventListener("click", async () => {
+    startBtn.classList.add("gone");
+    startBtn.disabled = true;
+    await sleep(400);
+    body.classList.add("eclipsing");   // the sun and moon glide together
+    await sleep(2400);
+    body.classList.add("night");       // the moon covers the sun: purple night and stars
+    await sleep(3800);
+    body.classList.add("faded");       // the eclipse fades into the background
+
+    // the deck appears in the center
+    table.classList.add("notrans");
+    layoutStack(cards);
+    void table.offsetWidth;
+    table.classList.remove("notrans");
+    await sleep(600);
+    table.classList.add("show");
+    await sleep(1600);
+    await shuffleAndSpread();
+  });
+
+  /* ---------- Keep everything in place when the window changes size ---------- */
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (phase === "arch") layoutArch();
+      else if (phase === "reading") { layoutCorner(); layoutReading(); }
+    }, 150);
+  });
+
+  buildStars();
+  buildClouds();
+})();

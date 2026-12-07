@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarot Reading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Suit icons and cloud filters (cloud filters are added by app.js) -->
+  <svg id="defs" width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs id="cloud-defs"></defs>
+    <symbol id="i-wands" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v19"/>
+      <path d="M12 7c-1.8-.6-3-2-3.2-3.8M12 7c1.8-.6 3-2 3.2-3.8"/>
+      <path d="M12 12.5c-1.6-.5-2.8-1.6-3.2-3M12 12.5c1.6-.5 2.8-1.6 3.2-3"/>
+    </symbol>
+    <symbol id="i-cups" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.5 3h13c0 5-2.8 8.5-6.5 8.5S5.5 8 5.5 3z"/>
+      <path d="M12 11.5v6.5M8 21h8M9.5 18h5"/>
+    </symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2l2 3v10h-4V5z"/>
+      <path d="M7 15h10M12 15v5"/>
+      <circle cx="12" cy="21" r="1"/>
+    </symbol>
+    <symbol id="i-pentacles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9.5"/>
+      <path d="M12 5L16.11 17.66 5.34 9.84h13.32L7.89 17.66z"/>
+    </symbol>
+  </svg>
+
+  <div id="sky-sunset" class="layer"></div>
+  <div id="sky-night" class="layer"></div>
+  <div id="stars" class="layer"></div>
+  <div id="clouds" class="layer"></div>
+
+  <div id="orbs">
+    <div id="sun"><div id="corona"></div></div>
+    <div id="moon"></div>
+  </div>
+
+  <button id="start-btn" type="button">Start</button>
+
+  <div id="table"></div>
+  <p id="hint" aria-live="polite"></p>
+  <aside id="reading" aria-live="polite"></aside>
+
+  <script src="cards.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
