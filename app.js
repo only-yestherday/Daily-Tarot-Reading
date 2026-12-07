@@ -7,6 +7,7 @@
   const hint = $("#hint");
   const panel = $("#reading");
   const startBtn = $("#start-btn");
+  const exitBtn = $("#exit-btn");
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rad = deg => deg * Math.PI / 180;
@@ -109,32 +110,18 @@
    * ------------------------------------------------------------------ */
   const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
     "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
-  const COURT_MARK = { 11: "✦", 12: "♞", 13: "♛", 14: "♚" };
 
   const cards = DECK.map(c => ({ ...c, reversed: false, el: null }));
   const byId = {};
 
   function frontHTML(c) {
-    let num, emblem;
-    if (c.arcana === "major") {
-      num = ROMAN[c.number];
-      emblem = `<div class="ring"><span class="glyph">${c.glyph}&#xFE0E;</span></div>`;
-    } else {
-      const icon = `<svg aria-hidden="true"><use href="#i-${c.suit}"/></svg>`;
-      if (c.rank === 1) {
-        num = "Ace";
-        emblem = `<div class="ace">${icon}</div>`;
-      } else if (c.rank <= 10) {
-        num = ROMAN[c.rank];
-        const cols = c.rank <= 3 ? 1 : c.rank === 9 ? 3 : 2;
-        emblem = `<div class="pips" style="--cols:${cols}">${icon.repeat(c.rank)}</div>`;
-      } else {
-        num = c.rankName;
-        emblem = `<div class="court"><span class="mark">${COURT_MARK[c.rank]}&#xFE0E;</span>${icon}</div>`;
-      }
-    }
-    return `<div class="art s-${c.suit || "major"}${c.reversed ? " rev" : ""}">` +
-      `<div class="num">${num}</div><div class="emblem">${emblem}</div><div class="title">${c.name}</div></div>`;
+    let num;
+    if (c.arcana === "major") num = ROMAN[c.number];
+    else if (c.rank === 1) num = "Ace";
+    else if (c.rank <= 10) num = ROMAN[c.rank];
+    else num = c.rankName;
+    return `<div class="art${c.reversed ? " rev" : ""}">` +
+      `<div class="num">${num}</div><div class="pic">${drawArt(c)}</div><div class="title">${c.name}</div></div>`;
   }
 
   cards.forEach(c => {
@@ -177,7 +164,13 @@
   let hovered = null;
   let drawn = [];           // cards dealt into the reading
   let deckRest = [];        // cards left in the corner deck
-  let loopToken = 0;        // stops the corner-deck shuffle loop
+
+  // Every animated flow gets a "generation". Going back to the beginning bumps
+  // it, which stops anything that was still mid-animation.
+  let gen = 0;
+  const ABORT = Symbol("abort");
+  const guard = () => { const g = gen; return ms => sleep(ms).then(() => { if (g !== gen) throw ABORT; }); };
+  const run = fn => fn().catch(e => { if (e !== ABORT) console.error(e); });
 
   /* ---------- Stack in the center ---------- */
   const bigW = () => Math.min(vw() * .38, vh() * .34, 230);
@@ -190,44 +183,47 @@
 
   // The visible shuffle (cuts and riffles). The real randomness happens
   // afterwards with shuffleInPlace, so this is pure theatre.
-  async function shuffleShow(ms) {
+  async function shuffleShow(ms, w) {
     table.classList.add("fast");
-    let vis = [...cards];
-    const w = bigW(), cx = vw() / 2, cy = vh() / 2;
-    const restack = () => vis.forEach((c, i) => { place(c, cx, cy - i * .22, w, 0); setZ(c, i); });
-    const end = performance.now() + ms;
-    let k = 0;
-    while (performance.now() < end) {
-      if (k % 3 === 2) {
-        // riffle: split in two halves, then interleave
-        const half = vis.length >> 1;
-        const L = vis.slice(0, half), R = vis.slice(half);
-        L.forEach((c, i) => place(c, cx - w * .62, cy - i * .22, w, -7));
-        R.forEach((c, i) => place(c, cx + w * .62, cy - i * .22, w, 7));
-        await sleep(380);
-        const merged = [];
-        while (L.length || R.length) {
-          const from = (!R.length || (L.length && Math.random() < .5)) ? L : R;
-          merged.push(...from.splice(0, 1 + (Math.random() * 3 | 0)));
+    try {
+      let vis = [...cards];
+      const cw = bigW(), cx = vw() / 2, cy = vh() / 2;
+      const restack = () => vis.forEach((c, i) => { place(c, cx, cy - i * .22, cw, 0); setZ(c, i); });
+      const end = performance.now() + ms;
+      let k = 0;
+      while (performance.now() < end) {
+        if (k % 3 === 2) {
+          // riffle: split in two halves, then interleave
+          const half = vis.length >> 1;
+          const L = vis.slice(0, half), R = vis.slice(half);
+          L.forEach((c, i) => place(c, cx - cw * .62, cy - i * .22, cw, -7));
+          R.forEach((c, i) => place(c, cx + cw * .62, cy - i * .22, cw, 7));
+          await w(240);
+          const merged = [];
+          while (L.length || R.length) {
+            const from = (!R.length || (L.length && Math.random() < .5)) ? L : R;
+            merged.push(...from.splice(0, 1 + (Math.random() * 3 | 0)));
+          }
+          vis = merged;
+          restack();
+          await w(240);
+        } else {
+          // overhand cut: pull a packet out and drop it on top
+          const n = 10 + (Math.random() * 16 | 0);
+          const start = Math.random() * (vis.length - n) | 0;
+          const packet = vis.splice(start, n);
+          const dir = Math.random() < .5 ? -1 : 1;
+          packet.forEach((c, i) => { place(c, cx + dir * cw * .8, cy - cw * .15 - i * .22, cw, dir * 10); setZ(c, 200 + i); });
+          await w(190);
+          vis = vis.concat(packet);
+          restack();
+          await w(190);
         }
-        vis = merged;
-        restack();
-        await sleep(380);
-      } else {
-        // overhand cut: pull a packet out and drop it on top
-        const n = 10 + (Math.random() * 16 | 0);
-        const start = Math.random() * (vis.length - n) | 0;
-        const packet = vis.splice(start, n);
-        const dir = Math.random() < .5 ? -1 : 1;
-        packet.forEach((c, i) => { place(c, cx + dir * w * .8, cy - w * .15 - i * .22, w, dir * 10); setZ(c, 200 + i); });
-        await sleep(300);
-        vis = vis.concat(packet);
-        restack();
-        await sleep(300);
+        k++;
       }
-      k++;
+    } finally {
+      table.classList.remove("fast");
     }
-    table.classList.remove("fast");
   }
 
   /* ---------- The arch ---------- */
@@ -260,23 +256,24 @@
     placeInArch(c, order.indexOf(c), archGeometry());
   }
 
-  async function shuffleAndSpread() {
+  async function shuffleAndSpread(w) {
     phase = "stack";
     setHint("Shuffling the deck…");
-    await shuffleShow(4200);
+    await shuffleShow(3000, w);
 
     // Real, unbiased shuffle — and roughly one card in three lands upside down.
     order = shuffleInPlace([...cards]);
     order.forEach(c => { c.reversed = randInt(3) === 0; });
 
     setHint("");
-    await sleep(300);
+    await w(200);
     phase = "arch";
-    order.forEach((c, i) => { c.el.style.transitionDelay = (i * 14) + "ms"; c.el.classList.remove("in-deck"); });
+    order.forEach((c, i) => { c.el.style.transitionDelay = (i * 12) + "ms"; c.el.classList.remove("in-deck"); });
     layoutArch();
-    await sleep(900 + order.length * 14);
+    await w(800 + order.length * 12);
     order.forEach(c => { c.el.style.transitionDelay = ""; });
     table.classList.add("interactive");
+    exitBtn.classList.add("show");
     setHint("Choose the card that calls to you");
   }
 
@@ -285,7 +282,7 @@
     const el = e.target.closest(".card");
     if (!el) return;
     const c = byId[el.dataset.id];
-    if (c === selected) { chooseCard(c); return; }
+    if (c === selected) { run(() => chooseCard(c)); return; }
     const prev = selected;
     if (prev) prev.el.classList.remove("selected");
     selected = c;
@@ -322,31 +319,6 @@
   function layoutCorner() {
     const g = cornerGeometry();
     deckRest.forEach((d, i) => { d.el.classList.add("in-deck"); place(d, g.x, g.y - i * .18, g.w, 0); setZ(d, i); });
-  }
-
-  // Keeps the corner deck gently shuffling for as long as the reading is open.
-  async function deckLoop() {
-    const token = ++loopToken;
-    while (token === loopToken) {
-      const n = deckRest.length;
-      if (n < 6) { await sleep(600); continue; }
-      const g = cornerGeometry();
-      const k = 3 + (Math.random() * 4 | 0);
-      const start = Math.random() * (n - k) | 0;
-      const packet = deckRest.slice(start, start + k);
-      const dir = Math.random() < .5 ? 1 : .6;
-      packet.forEach((d, i) => {
-        d.el.classList.add("fast");
-        place(d, g.x + g.w * .6 * dir, g.y - g.w * .12 - i * .5, g.w, 9 * dir);
-        setZ(d, 300 + i);
-      });
-      await sleep(340);
-      if (token !== loopToken) break;
-      deckRest = deckRest.filter(d => !packet.includes(d)).concat(packet.filter(d => deckRest.includes(d)));
-      layoutCorner();
-      await sleep(420);
-      packet.forEach(d => d.el.classList.remove("fast"));
-    }
   }
 
   /* ---------- The reading layout (cascade) ---------- */
@@ -395,7 +367,9 @@
   }
 
   async function chooseCard(c) {
+    const w = guard();
     phase = "dealing";
+    exitBtn.classList.remove("show");
     table.classList.remove("interactive");
     c.el.classList.remove("selected");
     selected = hovered = null;
@@ -409,30 +383,29 @@
     layoutCorner();
     setZ(c, 500);
     place(c, vw() / 2, vh() / 2, bigW(), 0);
-    await sleep(1000);
+    await w(1000);
     deckRest.forEach(d => { d.el.style.transitionDelay = ""; });
 
     reveal(c);
-    await sleep(2200);
-    deckLoop();
+    await w(2200);
 
     // cascade: the chosen card moves to the top-left spot…
     phase = "reading";
     layoutReading();
-    await sleep(1100);
+    await w(1100);
     label(c, "I · " + POSITIONS[0]);
 
     // …and two more come out of the deck at random
     for (let k = 1; k <= 2; k++) {
       const d = drawFromDeck();
-      await sleep(900);
+      await w(900);
       reveal(d);
-      await sleep(900);
+      await w(900);
       label(d, ["I", "II", "III"][k] + " · " + POSITIONS[k]);
-      await sleep(400);
+      await w(400);
     }
 
-    await sleep(500);
+    await w(500);
     showReading();
   }
 
@@ -538,77 +511,72 @@
     return out;
   }
 
+  let actions = null; // the button area at the bottom of the reading
+
+  // New paragraphs always slot in above the buttons.
   function appendRising(htmlParts, startDelay = 0) {
     htmlParts.forEach((html, i) => {
       const div = document.createElement("div");
       div.className = "rise";
       div.style.animationDelay = (startDelay + i * 0.7) + "s";
       div.innerHTML = html;
-      panel.appendChild(div);
+      panel.insertBefore(div, actions);
     });
     return startDelay + htmlParts.length * 0.7;
   }
 
-  function addButton(text, delay, onClick) {
+  function addButton(text, delay, onClick, extraClass = "") {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "magic-btn rise";
+    btn.className = ("magic-btn rise " + extraClass).trim();
     btn.style.animationDelay = delay + "s";
     btn.textContent = text;
-    btn.addEventListener("click", () => { btn.disabled = true; onClick(); }, { once: true });
-    panel.appendChild(btn);
+    btn.addEventListener("click", () => onClick(btn), { once: true });
+    actions.appendChild(btn);
     return btn;
   }
 
   function showReading() {
     panel.innerHTML = "";
     panel.scrollTop = 0;
+    actions = document.createElement("div");
+    actions.id = "actions";
+    panel.appendChild(actions);
     const end = appendRising(["<h2>Your Reading</h2>", ...buildReading(drawn.slice(0, 3))]);
-    addButton("Click for more", end + .3, drawClarifier);
+    // "Click to clarify" disappears once it has been used; "Start over" stays.
+    addButton("Click to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
+    addButton("Start over", end + .6, () => run(resetToIntro), "ghost");
     panel.classList.add("open");
   }
 
   async function drawClarifier() {
+    const w = guard();
     const cl = drawFromDeck();
-    await sleep(900);
+    await w(900);
     reveal(cl);
-    await sleep(900);
+    await w(900);
     label(cl, "✧ Clarifier");
     const end = appendRising(buildClarifier(cl, drawn.slice(0, 3)));
     const note = document.createElement("p");
     note.className = "note rise";
     note.style.animationDelay = end + "s";
     note.textContent = "For reflection and entertainment. You hold the pen that writes your story.";
-    panel.appendChild(note);
-    addButton("Begin a new reading", end + .4, newReading);
+    panel.insertBefore(note, actions);
     setTimeout(() => panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" }), 400);
-  }
-
-  async function newReading() {
-    phase = "dealing";
-    loopToken++;
-    panel.classList.remove("open");
-    cards.forEach(c => c.el.classList.remove("flipped", "labeled", "selected", "fast"));
-    await sleep(1000);
-    cards.forEach(c => { c.el.querySelector(".front").innerHTML = ""; });
-    drawn = [];
-    deckRest = [];
-    layoutStack(cards);
-    await sleep(1000);
-    await shuffleAndSpread();
   }
 
   /* ------------------------------------------------------------------
    * Intro: sunset → eclipse → night
    * ------------------------------------------------------------------ */
-  startBtn.addEventListener("click", async () => {
+  async function runIntro() {
+    const w = guard();
     startBtn.classList.add("gone");
     startBtn.disabled = true;
-    await sleep(400);
+    await w(400);
     body.classList.add("eclipsing");   // the sun and moon glide together
-    await sleep(2400);
+    await w(2400);
     body.classList.add("night");       // the moon covers the sun: purple night and stars
-    await sleep(3800);
+    await w(3600);
     body.classList.add("faded");       // the eclipse fades into the background
 
     // the deck appears in the center
@@ -616,11 +584,48 @@
     layoutStack(cards);
     void table.offsetWidth;
     table.classList.remove("notrans");
-    await sleep(600);
+    await w(300);
     table.classList.add("show");
-    await sleep(1600);
-    await shuffleAndSpread();
-  });
+    await w(800);
+    await shuffleAndSpread(w);
+  }
+  startBtn.addEventListener("click", () => run(runIntro));
+
+  // Back to the very first page: the sun and moon drift apart and the sunset returns.
+  async function resetToIntro() {
+    gen++;                              // stops anything still animating
+    const w = guard();
+    phase = "resetting";
+    exitBtn.classList.remove("show");
+    setHint("");
+    panel.classList.remove("open");
+    table.classList.remove("interactive", "show");
+    selected = hovered = null;
+    body.classList.remove("faded");
+    await w(600);
+    body.classList.remove("night", "eclipsing");
+    await w(2200);
+
+    // put every card back the way it started, while nothing is visible
+    table.classList.add("notrans");
+    cards.forEach(c => {
+      c.el.classList.remove("flipped", "labeled", "selected", "fast", "in-deck");
+      c.el.querySelector(".front").innerHTML = "";
+      c.el.querySelector(".card-label").innerHTML = "";
+      c.el.style.transitionDelay = "";
+      c.reversed = false;
+    });
+    drawn = [];
+    deckRest = [];
+    order = [...cards];
+    void table.offsetWidth;
+    table.classList.remove("notrans");
+    panel.innerHTML = "";
+    startBtn.classList.remove("gone");
+    startBtn.disabled = false;
+    phase = "intro";
+  }
+  exitBtn.addEventListener("click", () => run(resetToIntro));
 
   /* ---------- Keep everything in place when the window changes size ---------- */
   let resizeTimer;

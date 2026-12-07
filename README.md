@@ -10,15 +10,16 @@ Double-click **index.html**. It opens in your web browser. Nothing to install.
 
 1. A sunset sky with drifting clouds, a sun, and a moon. Press **Start**.
 2. The sun and moon meet in a solar eclipse, and the sky turns to a starry purple night.
-3. The full 78-card deck shuffles in the center (truly random, and about one card in three lands upside down), then fans out into an arch.
+3. The full 78-card deck shuffles in the center (truly random, and about one card in three lands upside down), then fans out into an arch. An **×** button in the top-right corner takes you back to the sunset page.
 4. Tap a card to lift it, then tap it again to choose it.
-5. The rest of the deck keeps shuffling in the top-left corner while two more cards are drawn at random. All three cascade from top left to bottom right.
+5. The rest of the deck rests in the top-left corner while two more cards are drawn at random. All three cascade from top left to bottom right.
 6. The reading appears: each card's meaning (upright or reversed) and what the three say together.
-7. Press **Click for more** to draw a clarifying card.
+7. Press **Click to clarify** to draw a clarifying card (the button then goes away). **Start over** takes you back to the very beginning.
 
 ## Files
 
 - `index.html`: the page
 - `style.css`: colors, sky, cards, and fonts
 - `cards.js`: all 78 cards and their meanings
+- `art.js`: the storybook illustrations for every card
 - `app.js`: the animations, shuffling, and reading
