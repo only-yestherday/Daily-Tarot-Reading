@@ -548,3 +548,14 @@ body {
   filter: drop-shadow(0 0 .08em rgba(232, 193, 112, .9));
   pointer-events: none;
 }
+
+/* ---------- Share modal ---------- */
+#share-modal { position: fixed; inset: 0; z-index: 100; background: rgba(10, 3, 22, .82); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+#share-modal .share-box { position: relative; background: #24103f; border: 1px solid rgba(232, 193, 112, .6); border-radius: 14px; padding: 1.2rem; width: min(440px, 100%); max-height: 94vh; overflow: auto; text-align: center; color: #f1e6ff; }
+#share-modal h3 { margin: 0 0 .8rem; font-family: "Cinzel Decorative", serif; color: #f3dd9e; font-weight: 400; }
+#share-modal .share-x { position: absolute; top: .4rem; right: .7rem; background: none; border: 0; color: #e8c170; font-size: 1.8rem; cursor: pointer; }
+#share-modal .share-preview { min-height: 120px; display: flex; align-items: center; justify-content: center; }
+#share-modal .share-preview img { max-width: 100%; max-height: 58vh; border-radius: 6px; box-shadow: 0 0 24px rgba(232, 193, 112, .3); }
+#share-modal .share-load { font-style: italic; color: #c9b3e6; }
+#share-modal .share-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: 1rem; }
+#share-modal .magic-btn { margin: 0; text-decoration: none; display: inline-block; font-size: .85rem; }

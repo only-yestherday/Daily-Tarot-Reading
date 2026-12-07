@@ -702,6 +702,145 @@
   calibrateStars();
   if (document.fonts) document.fonts.ready.then(calibrateStars);
 
+  /* ---------- Share your results: poster, text, save to photos ---------- */
+  let readingTime = new Date();
+  let posterBlob = null;
+
+  const stamp = d => d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) +
+    " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+  function loadImg(src) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im); im.onerror = rej; im.src = src;
+    });
+  }
+
+  function wrapText(ctx, text, x, y, maxW, lh, maxLines = 99) {
+    const words = text.split(" "); let line = "", n = 0;
+    for (const w of words) {
+      const t = line ? line + " " + w : w;
+      if (ctx.measureText(t).width > maxW && line) {
+        if (++n >= maxLines) { ctx.fillText(line + "…", x, y); return y + lh; }
+        ctx.fillText(line, x, y); y += lh; line = w;
+      } else line = t;
+    }
+    ctx.fillText(line, x, y);
+    return y + lh;
+  }
+
+  async function makePoster() {
+    const list = drawn.slice(0, 4);
+    const imgs = await Promise.all(list.map(c => loadImg(imageFile(c))));
+    const W = 1080, H = 1640;
+    const cv = Object.assign(document.createElement("canvas"), { width: W, height: H });
+    const ctx = cv.getContext("2d");
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#1a0830"); g.addColorStop(.55, "#3a1760"); g.addColorStop(1, "#150626");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 120; i++) {
+      const x = (i * 9301 + 49297) % W, y = (i * 7919 + 1301) % H;
+      ctx.fillStyle = `rgba(255,240,200,${.25 + (i % 5) * .12})`;
+      ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * .7, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = "#e8c170"; ctx.lineWidth = 4; ctx.strokeRect(36, 36, W - 72, H - 72);
+    ctx.lineWidth = 1.5; ctx.strokeRect(52, 52, W - 104, H - 104);
+
+    ctx.textAlign = "center"; ctx.fillStyle = "#f3dd9e";
+    ctx.font = "700 60px 'Cinzel Decorative', serif";
+    ctx.fillText("Daily Tarot Reading", W / 2, 150);
+    ctx.fillStyle = "#c9b3e6"; ctx.font = "italic 28px Lora, serif";
+    ctx.fillText("by Only Yestherday", W / 2, 195);
+
+    const n = list.length, gap = 28, cw = Math.min(300, (W - 160 - gap * (n - 1)) / n);
+    const chh = cw * (imgs[0].naturalHeight / imgs[0].naturalWidth);
+    const x0 = (W - (cw * n + gap * (n - 1))) / 2, y0 = 250;
+    list.forEach((c, i) => {
+      const x = x0 + i * (cw + gap);
+      ctx.save(); ctx.shadowColor = "rgba(232,193,112,.5)"; ctx.shadowBlur = 24;
+      ctx.translate(x + cw / 2, y0 + chh / 2);
+      if (c.reversed) ctx.rotate(Math.PI);
+      ctx.drawImage(imgs[i], -cw / 2, -chh / 2, cw, chh); ctx.restore();
+      ctx.strokeStyle = "#e8c170"; ctx.lineWidth = 3; ctx.strokeRect(x, y0, cw, chh);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e8c170"; ctx.font = "600 22px Lora, serif";
+      ctx.fillText(i < 3 ? POSITIONS[i].toUpperCase() : "CLARIFIER", x + cw / 2, y0 + chh + 40, cw + gap);
+      ctx.fillStyle = "#fff"; ctx.font = "700 26px Lora, serif";
+      wrapText(ctx, c.name + (c.reversed ? " (reversed)" : ""), x + cw / 2, y0 + chh + 76, cw + gap - 6, 32, 2);
+    });
+
+    let y = y0 + chh + 190;
+    ctx.fillStyle = "#e8c170"; ctx.font = "30px 'Cinzel Decorative', serif";
+    ctx.fillText("✧ ✧ ✧", W / 2, y); y += 56;
+    const t3 = list.slice(0, 3);
+    ctx.fillStyle = "#f1e6ff"; ctx.font = "32px Lora, serif";
+    y = wrapText(ctx, `A story that moves from ${keys(t3[0])[0]}, through ${keys(t3[1])[0]}, toward ${keys(t3[2])[0]}.`, W / 2, y, W - 220, 46);
+    if (list[3]) y = wrapText(ctx, `The clarifier, ${list[3].name}${list[3].reversed ? " reversed" : ""}, advises ${list[3].reversed ? "caution about" : "leaning into"} ${keys(list[3])[0]}.`, W / 2, y + 10, W - 220, 46);
+    y += 20;
+    ctx.fillStyle = "#c9b3e6"; ctx.font = "italic 26px Lora, serif";
+    t3.forEach((c, i) => { ctx.fillText(`${["I", "II", "III"][i]} · ${cap(keys(c).slice(0, 3).join(" · "))}`, W / 2, y, W - 160); y += 40; });
+
+    ctx.fillStyle = "#e8c170"; ctx.font = "600 30px Lora, serif";
+    ctx.fillText(stamp(readingTime), W / 2, H - 120);
+    ctx.fillStyle = "#a995c4"; ctx.font = "italic 22px Lora, serif";
+    ctx.fillText("For reflection and entertainment", W / 2, H - 80);
+    return new Promise(res => cv.toBlob(res, "image/png"));
+  }
+
+  function shareText() {
+    const t = drawn.slice(0, 4);
+    return "✨ My Daily Tarot Reading (" + stamp(readingTime) + ")\n" +
+      t.map((c, i) => `${i < 3 ? POSITIONS[i] : "Clarifier"}: ${c.name}${c.reversed ? " (reversed)" : ""}`).join("\n");
+  }
+
+  async function openShare() {
+    document.getElementById("share-modal")?.remove();
+    const m = document.createElement("div");
+    m.id = "share-modal";
+    m.innerHTML = `<div class="share-box" role="dialog" aria-label="Share your results">
+      <button type="button" class="share-x" aria-label="Close">&times;</button>
+      <h3>Share your results</h3>
+      <div class="share-preview"><span class="share-load">Painting your poster…</span></div>
+      <div class="share-actions">
+        <a class="magic-btn share-sms">Send via text</a>
+        <button type="button" class="magic-btn share-dl">Save to Photos</button>
+      </div></div>`;
+    document.body.appendChild(m);
+    m.querySelector(".share-x").onclick = () => m.remove();
+    m.addEventListener("click", e => { if (e.target === m) m.remove(); });
+    const body = encodeURIComponent(shareText());
+    const sms = m.querySelector(".share-sms");
+    sms.href = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "sms:&body=" + body : "sms:?body=" + body;
+    const prev = m.querySelector(".share-preview");
+    try {
+      posterBlob = await makePoster();
+      const img = new Image(); img.alt = "Reading poster"; img.src = URL.createObjectURL(posterBlob);
+      prev.innerHTML = ""; prev.appendChild(img);
+    } catch (e) {
+      posterBlob = null;
+      prev.innerHTML = "<span class='share-load'>Couldn't build the poster. Open the page through a web server (not file://) and try again.</span>";
+    }
+    const mkFile = () => new File([posterBlob], "tarot-reading.png", { type: "image/png" });
+    m.querySelector(".share-dl").onclick = async () => {
+      if (!posterBlob) return;
+      // On phones the share sheet offers "Save Image" / "Save to Photos"
+      if (navigator.canShare && navigator.canShare({ files: [mkFile()] })) {
+        try { await navigator.share({ files: [mkFile()], title: "My Tarot Reading" }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(posterBlob); a.download = "tarot-reading.png"; a.click();
+    };
+    // On phones, send the poster along with the text when the device allows it
+    sms.addEventListener("click", async e => {
+      if (!posterBlob || !/Android|iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+      if (navigator.canShare && navigator.canShare({ files: [mkFile()] })) {
+        e.preventDefault();
+        try { await navigator.share({ files: [mkFile()], text: shareText() }); } catch (_) {}
+      }
+    });
+  }
+
   function showReading() {
     panel.innerHTML = "";
     panel.scrollTop = 0;
@@ -710,6 +849,10 @@
     panel.appendChild(actions);
     const end = appendRising(["<h2>Y<span class=\"ostar\"><i></i>o</span>ur Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
     // "Click to clarify" disappears once it has been used; "Start over" stays.
+    readingTime = new Date();
+    addButton("Share your results", end + .3, () => {}, "share");
+    actions.querySelector(".share").replaceWith(actions.querySelector(".share").cloneNode(true));
+    actions.querySelector(".share").addEventListener("click", () => openShare());
     addButton("Click to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
     addButton("Start over", end + .6, () => run(resetToIntro), "ghost");
     // the coffee button lives inside the reading, so it comes and goes with the cards
