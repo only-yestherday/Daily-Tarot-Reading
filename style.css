@@ -189,6 +189,14 @@ body {
   transition: opacity 1.6s ease;
 }
 #table.show { opacity: 1; }
+/* portrait phone: the arch is turned sideways so it reads as landscape */
+#table.rotated {
+  inset: auto;
+  top: 0; left: 0;
+  width: 100vh; height: 100vw;
+  transform-origin: 0 0;
+  transform: translateX(100vw) rotate(90deg);
+}
 #table.interactive .card { pointer-events: auto; cursor: pointer; }
 
 .card {

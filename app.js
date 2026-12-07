@@ -12,8 +12,19 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rad = deg => deg * Math.PI / 180;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const vw = () => window.innerWidth;
-  const vh = () => window.innerHeight;
+  // On a portrait phone the arch is shown turned sideways (landscape), then turned back.
+  let rotated = false;
+  const vw = () => rotated ? window.innerHeight : window.innerWidth;
+  const vh = () => rotated ? window.innerWidth : window.innerHeight;
+  const wantsRotation = () => window.innerWidth < window.innerHeight && window.innerWidth <= 600 &&
+    window.matchMedia("(pointer: coarse)").matches;
+  function setRotated(on) {
+    table.classList.add("notrans");
+    rotated = on;
+    table.classList.toggle("rotated", on);
+    void table.offsetWidth;
+    table.classList.remove("notrans");
+  }
 
   /* ------------------------------------------------------------------
    * True randomness for the cards: the browser's cryptographic random
@@ -333,6 +344,7 @@
     setHint("");
     await w(200);
     phase = "arch";
+    setRotated(wantsRotation());
     order.forEach((c, i) => { c.el.style.transitionDelay = (i * 12) + "ms"; c.el.classList.remove("in-deck"); });
     layoutArch();
     await w(800 + order.length * 12);
@@ -476,6 +488,7 @@
     stopCountdown();
     const w = guard();
     phase = "dealing";
+    if (rotated) { setRotated(false); layoutArch(); void table.offsetWidth; }
     exitBtn.classList.remove("show");
     table.classList.remove("interactive");
     c.el.classList.remove("selected");
@@ -971,6 +984,7 @@
     stopCountdown();
     const w = guard();
     phase = "resetting";
+    if (rotated) setRotated(false);
     exitBtn.classList.remove("show");
     setHint("");
     panel.classList.remove("open");
@@ -1009,7 +1023,10 @@
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (phase === "arch") layoutArch();
+      if (phase === "arch") {
+        if (rotated !== wantsRotation()) setRotated(wantsRotation());
+        layoutArch();
+      }
       else if (phase === "reading") { layoutCorner(); layoutReading(); }
     }, 150);
   });
