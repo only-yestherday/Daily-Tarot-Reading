@@ -492,6 +492,28 @@
     c.el.classList.add("labeled");
   }
 
+  // Tap a card in the reading (phones/tablets) to zoom in; X or a tap outside closes it.
+  function openCardZoom(c) {
+    document.getElementById("card-zoom")?.remove();
+    const m = document.createElement("div");
+    m.id = "card-zoom";
+    const lab = c.el.querySelector(".card-label").innerHTML;
+    m.innerHTML = `<div class="zoom-box" role="dialog" aria-label="${c.name}">
+      <button type="button" class="zoom-x" aria-label="Close">&times;</button>
+      <img src="${imageFile(c)}" alt="${c.name}" class="${c.reversed ? "rev" : ""}" draggable="false">
+      <div class="zoom-label">${lab}</div></div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.querySelector(".zoom-x").onclick = close;
+    m.addEventListener("click", e => { if (e.target === m) close(); });
+  }
+  table.addEventListener("click", e => {
+    if (phase !== "reading" || !isNarrow()) return;
+    const el = e.target.closest(".card.labeled");
+    const c = el && byId[el.dataset.id];
+    if (c && drawn.includes(c)) openCardZoom(c);
+  });
+
   function drawFromDeck() {
     // a card already in the reading can never be drawn again (same card, same name)
     deckRest = deckRest.filter(x => !drawn.includes(x) && !drawn.some(y => y.id === x.id));
