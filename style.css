@@ -198,6 +198,7 @@ body {
 }
 #table.fast .card, .card.fast { transition-duration: .22s; }
 #table.notrans .card { transition: none !important; }
+.card.benched { display: none; }
 
 .card-inner {
   position: absolute;

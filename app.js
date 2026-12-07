@@ -198,13 +198,33 @@
   const BASE_W = isPhone ? 150 : 230, BASE_H = BASE_W * 1.7;
   // captions are scaled along with their card, so they are sized relative to the base
   document.documentElement.style.setProperty("--card-k", BASE_W / 230);
+  // Phones show a smaller deck, picked at random from all 78 each time.
+  const DECK_SHOWN = isPhone ? 30 : cards.length;
+
+  // Draw the card back once into a flat picture, so phones don't redraw the vector art over and over.
+  if (isPhone) {
+    const art = new Image();
+    art.onload = () => {
+      const cv = Object.assign(document.createElement("canvas"), { width: 300, height: 510 });
+      cv.getContext("2d").drawImage(art, 0, 0, cv.width, cv.height);
+      cv.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        table.querySelectorAll(".back img").forEach(img => { img.src = url; });
+      });
+    };
+    art.src = table.querySelector(".back img").src;
+  }
+
   function place(c, x, y, w, rot = 0, lift = 0) {
     const s = c.el.style;
     if (!c.sized) {
       s.width = BASE_W + "px"; s.height = BASE_H + "px"; s.fontSize = (BASE_W / 10) + "px";
       c.sized = true;
     }
-    s.transform = `translate3d(${x - BASE_W / 2}px, ${y - BASE_H / 2}px, 0) rotate(${rot}deg) ` +
+    // a 3D move keeps a graphics layer alive for every card, so phones use a flat one
+    const move = `${x - BASE_W / 2}px, ${y - BASE_H / 2}px`;
+    s.transform = (isPhone ? `translate(${move})` : `translate3d(${move}, 0)`) + ` rotate(${rot}deg) ` +
       `translateY(${-lift}px) scale(${w / BASE_W})`; // lift is in screen pixels (applied before the scale)
   }
   const setZ = (c, z) => { c.el.style.zIndex = z; };
@@ -262,13 +282,13 @@
   async function shuffleShow(ms, w) {
     table.classList.add("fast");
     try {
-      let vis = [...cards];
+      let vis = [...order];
       const cw = bigW(), cx = vw() / 2, cy = vh() / 2;
       const restack = () => vis.forEach((c, i) => { place(c, cx, cy - i * .22, cw, 0); setZ(c, i); });
       const end = performance.now() + ms;
       let k = 0;
       while (performance.now() < end) {
-        if (k % 3 === 2) {
+        if (isPhone || k % 3 === 2) { // phones only riffle
           // riffle: split in two halves, then interleave
           const half = vis.length >> 1;
           const L = vis.slice(0, half), R = vis.slice(half);
@@ -343,10 +363,10 @@
   async function shuffleAndSpread(w) {
     phase = "stack";
     setHint("Shuffling the deck…");
-    await shuffleShow(1000, w);
+    await shuffleShow(isPhone ? 900 : 1000, w); // about two riffles on phones
 
     // Real, unbiased shuffle — and roughly one card in three lands upside down.
-    order = shuffleInPlace([...cards]);
+    order = shuffleInPlace([...order]);
     order.forEach(c => { c.reversed = randInt(3) === 0; });
 
     setHint("");
@@ -1038,7 +1058,9 @@
 
     // the deck appears in the center
     table.classList.add("notrans");
-    layoutStack(cards);
+    order = shuffleInPlace([...cards]).slice(0, DECK_SHOWN);
+    cards.forEach(c => c.el.classList.toggle("benched", !order.includes(c)));
+    layoutStack(order);
     void table.offsetWidth;
     table.classList.remove("notrans");
     await w(150);
@@ -1068,7 +1090,7 @@
     // put every card back the way it started, while nothing is visible
     table.classList.add("notrans");
     cards.forEach(c => {
-      c.el.classList.remove("flipping", "flipped", "labeled", "selected", "auto-pick", "fast", "in-deck");
+      c.el.classList.remove("flipping", "flipped", "labeled", "selected", "auto-pick", "fast", "in-deck", "benched");
       c.el.querySelector(".front").innerHTML = "";
       c.el.querySelector(".card-label").innerHTML = "";
       c.el.style.transitionDelay = "";
