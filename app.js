@@ -524,6 +524,8 @@
   }
 
   function drawFromDeck() {
+    // a card already in the reading can never be drawn again (same card, same name)
+    deckRest = deckRest.filter(x => !drawn.includes(x) && !drawn.some(y => y.id === x.id));
     const d = deckRest.splice(randInt(deckRest.length), 1)[0];
     d.el.classList.remove("in-deck");
     drawn.push(d);
@@ -941,7 +943,7 @@
       if (!posterBlob) return;
       // On phones the share sheet offers "Save Image" / "Save to Photos"
       if (navigator.canShare && navigator.canShare({ files: [mkFile()] })) {
-        try { await navigator.share({ files: [mkFile()], title: "My Tarot Reading" }); return; }
+        try { await navigator.share({ files: [mkFile()], title: "My Daily Tarot Reading" }); return; }
         catch (e) { if (e.name === "AbortError") return; }
       }
       const a = document.createElement("a");
