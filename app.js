@@ -93,56 +93,57 @@
     }
   }
 
-  // Each cloud = three soft layers (body, lit underside, bright rim), each
-  // distorted by its own SVG turbulence filter so no two clouds look alike.
+  // Each cloud is painted once onto a canvas from many overlapping soft radial
+  // puffs (shaded body, lit underside, bright rim). No SVG filters, so it is
+  // smooth from the very first frame on every screen size and pixel density.
   function buildClouds() {
-    const defs = $("#cloud-defs");
     const box = $("#clouds");
-    const svgNS = "http://www.w3.org/2000/svg";
     const specs = [
       { x: -8, y: 5, w: 34 }, { x: 52, y: 2, w: 30 }, { x: 22, y: 22, w: 22 },
       { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
     ];
-    const layers = [
-      { name: "body", inset: [0, 0, 0, 0], oct: 4, disp: .34, blur: .035 },
-      { name: "under", inset: [14, 8, -6, 8], oct: 3, disp: .3, blur: .045 },
-      { name: "rim", inset: [34, 18, -10, 20], oct: 2, disp: .2, blur: .05 }
-    ];
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    specs.forEach((s, i) => {
-      const wpx = s.w / 100 * vw();
+    specs.forEach(s => {
+      const wpx = Math.max(160, s.w / 100 * vw());
+      const hpx = wpx * .42;
       const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
-      const colors = [
-        `rgba(${Math.round(110 + 120 * low)},${Math.round(95 + 40 * low)},${Math.round(150 - 20 * low)},${.5 + .15 * low})`,
-        `rgba(255,${Math.round(130 + 30 * low)},${Math.round(120 - 30 * low)},${.45 + .15 * low})`,
-        `rgba(255,${Math.round(200 + 20 * low)},${Math.round(170 - 20 * low)},${.35 + .2 * low})`
-      ];
+      const rgb = [
+        [110 + 120 * low, 95 + 40 * low, 150 - 20 * low],
+        [255, 130 + 30 * low, 120 - 30 * low],
+        [255, 200 + 20 * low, 170 - 20 * low]
+      ].map(c => c.map(Math.round));
+      const alpha = [.5 + .15 * low, .45 + .15 * low, .35 + .2 * low];
+      // [vertical shift, puff size scale, puff count]
+      const layers = [[0, 1, 15], [.1, .8, 11], [.2, .55, 7]];
 
-      const cloud = document.createElement("div");
-      cloud.className = "cloud";
-      cloud.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .34}vw;` +
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(wpx * dpr);
+      cv.height = Math.round(hpx * dpr);
+      cv.className = "cloud";
+      cv.style.cssText =
+        `left:${s.x}vw;top:${s.y}vh;width:${s.w}vw;height:${s.w * .42}vw;` +
         `animation-duration:${70 + Math.random() * 60}s;animation-delay:${-Math.random() * 60}s`;
+      const g = cv.getContext("2d");
+      g.scale(dpr, dpr);
 
-      layers.forEach((L, j) => {
-        const id = `cloud-${i}-${L.name}`;
-        const f = document.createElementNS(svgNS, "filter");
-        f.setAttribute("id", id);
-        f.setAttribute("x", "-40%"); f.setAttribute("y", "-60%");
-        f.setAttribute("width", "180%"); f.setAttribute("height", "220%");
-        f.innerHTML =
-          `<feTurbulence type="fractalNoise" baseFrequency="${(6 / wpx).toFixed(4)}" numOctaves="${L.oct}" seed="${Math.floor(Math.random() * 1000)}" result="noise"/>` +
-          `<feGaussianBlur in="SourceGraphic" stdDeviation="${(wpx * L.blur).toFixed(1)}" result="soft"/>` +
-          `<feDisplacementMap in="soft" in2="noise" scale="${(wpx * L.disp).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>`;
-        defs.appendChild(f);
-
-        const layer = document.createElement("div");
-        const [t, r, b, l] = L.inset;
-        layer.style.cssText =
-          `top:${t}%;right:${r}%;bottom:${b}%;left:${l}%;background:${colors[j]};filter:url(#${id})`;
-        cloud.appendChild(layer);
+      layers.forEach(([shift, scale, n], j) => {
+        const [r, gr, b] = rgb[j];
+        for (let k = 0; k < n; k++) {
+          const t = (k + .5) / n;
+          const edge = Math.sin(t * Math.PI); // taller puffs toward the middle
+          const px = wpx * (.14 + .72 * t + (Math.random() - .5) * .06);
+          const py = hpx * (.5 + shift - (edge - .5) * .22 + (Math.random() - .5) * .12);
+          const rad = wpx * (.07 + .09 * edge) * scale * (.8 + Math.random() * .4);
+          const grad = g.createRadialGradient(px, py, 0, px, py, rad);
+          grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha[j]})`);
+          grad.addColorStop(.45, `rgba(${r},${gr},${b},${alpha[j] * .55})`);
+          grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+          g.fillStyle = grad;
+          g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+        }
       });
-      box.appendChild(cloud);
+      box.appendChild(cv);
     });
   }
 

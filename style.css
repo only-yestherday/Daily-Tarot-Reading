@@ -50,7 +50,6 @@ body {
 #clouds { transition: opacity 3s ease; }
 .night #clouds { opacity: 0; }
 .cloud { position: absolute; animation: drift ease-in-out infinite alternate; }
-.cloud > div { position: absolute; border-radius: 50%; }
 @keyframes drift {
   from { transform: translateX(-5vw); }
   to   { transform: translateX(5vw); }
