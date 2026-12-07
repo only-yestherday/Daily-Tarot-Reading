@@ -545,7 +545,7 @@
     layoutCorner();
     setZ(c, 500);
     place(c, vw() / 2, vh() / 2, bigW(), 0);
-    await w(1000);
+    await w(550);
     deckRest.forEach(d => { d.el.style.transitionDelay = ""; });
 
     reveal(c);
