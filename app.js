@@ -190,13 +190,17 @@
     table.appendChild(el);
   });
 
+  // Cards keep one fixed size and are scaled with the transform, so animating them
+  // never triggers layout (animating width/height on 78 cards janks phones and tablets).
+  const BASE_W = 230, BASE_H = BASE_W * 1.7;
   function place(c, x, y, w, rot = 0, lift = 0) {
-    const h = w * 1.7;
     const s = c.el.style;
-    s.width = w + "px";
-    s.height = h + "px";
-    s.fontSize = (w / 10) + "px";
-    s.transform = `translate(${x - w / 2}px, ${y - h / 2}px) rotate(${rot}deg) translateY(${-lift}px)`;
+    if (!c.sized) {
+      s.width = BASE_W + "px"; s.height = BASE_H + "px"; s.fontSize = (BASE_W / 10) + "px";
+      c.sized = true;
+    }
+    s.transform = `translate3d(${x - BASE_W / 2}px, ${y - BASE_H / 2}px, 0) rotate(${rot}deg) ` +
+      `translateY(${-lift * BASE_W / w}px) scale(${w / BASE_W})`;
   }
   const setZ = (c, z) => { c.el.style.zIndex = z; };
 

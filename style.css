@@ -183,7 +183,7 @@ body {
 #table.rotated {
   inset: auto;
   top: 0; left: 0;
-  width: 100vh; height: 100vw;
+  width: calc(var(--vh, 1vh) * 100); height: 100vw;
   transform-origin: 0 0;
   transform: translateX(100vw) rotate(90deg);
 }
@@ -193,7 +193,8 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  transition: transform .8s cubic-bezier(.22, .8, .25, 1), width .8s ease, height .8s ease, font-size .8s ease;
+  transform-origin: 50% 50%;
+  transition: transform .8s cubic-bezier(.22, .8, .25, 1);
 }
 #table.fast .card, .card.fast { transition-duration: .22s; }
 #table.notrans .card { transition: none !important; }
@@ -217,8 +218,9 @@ body {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow: 0 .25em .9em rgba(0, 0, 0, .55);
-  transition: box-shadow .4s ease;
 }
+/* animating 78 blurred shadows at once janks phones, so only fade them once the arch is settled */
+#table.interactive .face { transition: box-shadow .4s ease; }
 /* stacked decks: no drop shadows, or 78 of them pile up into a black blob */
 .card.in-deck .face,
 .card.in-deck .back { box-shadow: 0 .06em .08em rgba(0, 0, 0, .55), 0 0 .05em rgba(0, 0, 0, .6); }
