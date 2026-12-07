@@ -221,8 +221,11 @@ body {
   transition: box-shadow .4s ease;
 }
 /* stacked decks: no drop shadows, or 78 of them pile up into a black blob */
-.card.in-deck .face { box-shadow: none; }
-.card.in-deck .back { box-shadow: none; }
+.card.in-deck .face,
+.card.in-deck .back { box-shadow: 0 .06em .08em rgba(0, 0, 0, .55), 0 0 .05em rgba(0, 0, 0, .6); }
+/* soft ground shadow under the whole pile (bottom card only) */
+.card.in-deck:first-child .face,
+.card.in-deck:first-child .back { box-shadow: 0 .06em .08em rgba(0, 0, 0, .55), 0 .5em 1.2em rgba(0, 0, 0, .6); }
 .card.selected .face { box-shadow: 0 0 1.6em .5em rgba(255, 214, 140, .9); }
 
 .back {
