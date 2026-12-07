@@ -93,73 +93,109 @@
     }
   }
 
-  // Same look as the original clouds: three soft layers (body, lit underside,
-  // bright rim), each blurred and warped by SVG turbulence so no two clouds
-  // match. The filters are expensive to animate live, so each cloud is
-  // rendered ONCE into a small SVG image, copied to a low-res canvas, and
-  // then it is just a still image. Clouds fade in as they finish.
+  // Fluffy white cumulus, like a daytime photo: a lumpy mass built from domes
+  // ringed by smaller and smaller puffs, soft grey-blue shading in the lower
+  // body, bright white tops, and frayed wisps around the edge. Painted once to
+  // a plain canvas (no SVG filters), so it is instant and then just sits there.
   function buildClouds() {
     const box = $("#clouds");
     const specs = [
-      { x: -8, y: 5, w: 34 }, { x: 52, y: 2, w: 30 }, { x: 22, y: 22, w: 22 },
-      { x: 72, y: 30, w: 26 }, { x: -4, y: 58, w: 30 }, { x: 60, y: 64, w: 32 }
+      { x: -2, y: 4, w: 36, ar: .58 }, { x: 58, y: 7, w: 17, ar: .5 },
+      { x: 40, y: 27, w: 14, ar: .5 }, { x: 74, y: 33, w: 22, ar: .55 },
+      { x: 4, y: 52, w: 28, ar: .56 }, { x: 62, y: 62, w: 30, ar: .58 },
+      { x: 36, y: 74, w: 10, ar: .5 }
     ];
-    // inset = [top, right, bottom, left] in % of the cloud box
-    const layers = [
-      { inset: [18, 0, 18, 0], oct: 5, disp: .42, blur: .02 },
-      { inset: [34, 8, 30, 10], oct: 4, disp: .36, blur: .025 },
-      { inset: [42, 18, 40, 22], oct: 4, disp: .26, blur: .03 }
-    ];
-    const PAD_X = .45, PAD_Y = .8;  // room around the box for blur + warp
-    const RES = 380;                // bitmap width in px: clouds are soft, so low is fine
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rnd = (a, b) => a + Math.random() * (b - a);
 
-    specs.forEach((s, i) => {
-      const wpx = s.w / 100 * vw();
-      const w = 1000, h = 340;      // work in a fixed box, scale with viewBox
-      const k = w / wpx;            // keeps blur/warp proportional to screen width
-      const low = s.y / 75;         // 0 = high in the blue, 1 = low near the orange horizon
-      const colors = [
-        `rgba(${Math.round(110 + 120 * low)},${Math.round(95 + 40 * low)},${Math.round(150 - 20 * low)},${.3 + .1 * low})`,
-        `rgba(255,${Math.round(130 + 30 * low)},${Math.round(120 - 30 * low)},${.28 + .1 * low})`,
-        `rgba(255,${Math.round(200 + 20 * low)},${Math.round(170 - 20 * low)},${.22 + .12 * low})`
-      ];
-
-      const totW = w * (1 + 2 * PAD_X), totH = h * (1 + 2 * PAD_Y);
-      let defs = "", rects = "";
-      layers.forEach((L, j) => {
-        const [t, r, b, l] = L.inset;
-        const x = PAD_X * w + w * l / 100, y = PAD_Y * h + h * t / 100;
-        const rw = w * (1 - (l + r) / 100), rh = h * (1 - (t + b) / 100);
-        defs +=
-          `<filter id="f${j}" x="-40%" y="-60%" width="180%" height="220%">` +
-          `<feTurbulence type="fractalNoise" baseFrequency="${(3.5 / w).toFixed(5)} ${(14 / w).toFixed(5)}" numOctaves="${L.oct}" seed="${Math.floor(Math.random() * 1000)}" result="n"/>` +
-          `<feGaussianBlur in="SourceGraphic" stdDeviation="${(w * L.blur).toFixed(1)}" result="s"/>` +
-          `<feDisplacementMap in="s" in2="n" scale="${(w * L.disp).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>` +
-          `</filter>`;
-        rects += `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" rx="${rw / 2}" ry="${rh / 2}" fill="${colors[j]}" filter="url(#f${j})"/>`;
-      });
-
-      const cw = RES, ch = Math.round(RES * totH / totW);
-      const svg =
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="0 0 ${totW} ${totH}">` +
-        `<defs>${defs}</defs>${rects}</svg>`;
+    specs.forEach(s => {
+      const wpx = Math.max(150, s.w / 100 * vw());
+      const hpx = wpx * s.ar;
+      const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
+      const mix = (a, b) => Math.round(a + (b - a) * low);
+      const shade = [mix(150, 215), mix(172, 165), mix(205, 175)].join(",");
+      const mid   = [mix(215, 255), mix(226, 215), mix(245, 205)].join(",");
+      const white = [255, mix(255, 244), mix(255, 228)].join(",");
 
       const cv = document.createElement("canvas");
-      cv.width = cw; cv.height = ch;
+      cv.width = Math.round(wpx * dpr);
+      cv.height = Math.round(hpx * dpr);
       cv.className = "cloud";
-      const dispW = s.w * (1 + 2 * PAD_X), dispH = s.w * .34 * (1 + 2 * PAD_Y);
       cv.style.cssText =
-        `left:${s.x - s.w * PAD_X}vw;top:calc(${s.y}vh - ${s.w * .34 * PAD_Y}vw);` +
-        `width:${dispW}vw;height:${dispH}vw;opacity:0;transition:opacity 1.5s ease;` +
-        `pointer-events:none`;
-      box.appendChild(cv);
+        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none`;
+      const g = cv.getContext("2d");
+      g.scale(dpr, dpr);
 
-      const img = new Image();
-      img.onload = () => {
-        cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
-        requestAnimationFrame(() => { cv.style.opacity = 1; });
+      const base = hpx * .78;
+      const puffs = [];
+      // a puff, then smaller puffs around its upper rim, recursively
+      const grow = (x, y, r, depth) => {
+        puffs.push({ x, y, r, d: depth });
+        if (depth === 0) return;
+        const kids = 3 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < kids; i++) {
+          const a = Math.PI * (1.0 + 1.0 * (i + rnd(.1, .9)) / kids); // upper half
+          const kr = r * rnd(.34, .62);
+          const d = r * rnd(.7, .98);
+          const kx = x + Math.cos(a) * d * 1.1, ky = y + Math.sin(a) * d * .85;
+          if (kx > kr && kx < wpx - kr && ky > kr * .6) grow(kx, ky, kr, depth - 1);
+        }
       };
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+
+      // a big lump with a lower neighbour or two trailing off, like the photo
+      const n = 2 + Math.floor(Math.random() * 3);
+      let cx = wpx * rnd(.2, .3);
+      for (let i = 0; i < n; i++) {
+        const big = i === 0 ? 1 : rnd(.45, .8);
+        const r = wpx * .2 * big;
+        grow(cx, base - r * rnd(.75, 1), r, 3);
+        cx += r * rnd(1.2, 1.7);
+      }
+      // fill the belly so the underside is a soft, solid bank
+      for (let i = 0; i < 9; i++) {
+        const r = wpx * rnd(.06, .11);
+        puffs.push({ x: wpx * rnd(.14, .84), y: base - r * rnd(.2, .7), r, d: 1 });
+      }
+
+      const blob = (x, y, r, col, a, soft) => {
+        const grad = g.createRadialGradient(x, y, r * soft, x, y, r);
+        grad.addColorStop(0, `rgba(${col},${a})`);
+        grad.addColorStop(.6, `rgba(${col},${a * .8})`);
+        grad.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = grad;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      const paint = (col, a, dx, dy, k, soft) =>
+        puffs.forEach(p => blob(p.x + dx, p.y + dy, p.r * k, col, a, soft));
+
+      puffs.sort((p, q) => q.r - p.r); // big first, small crisp puffs on top
+      const u = wpx * .01;
+      paint(shade, .75, u * .8, u * 1.4, 1.02, .35);        // grey-blue shadow side
+      paint(mid, .9, -u * .2, -u * .5, .92, .4);            // soft mid-tone
+      paint(white, .95, -u * 1.2, -u * 2.2, .72, .45);      // bright sunlit tops
+
+      // frayed, feathery edge: tiny faint puffs scattered just outside the mass
+      puffs.forEach(p => {
+        if (p.d > 1) return;
+        const m = p.d === 0 ? 3 : 2;
+        for (let i = 0; i < m; i++) {
+          const a = rnd(Math.PI * .9, Math.PI * 2.1);
+          const dist = p.r * rnd(.9, 1.5);
+          const r = p.r * rnd(.1, .25);
+          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r, white, rnd(.2, .45), .2);
+        }
+      });
+
+      // soften the very bottom so it melts into the sky
+      g.globalCompositeOperation = "destination-out";
+      const cut = g.createLinearGradient(0, base - hpx * .08, 0, base + hpx * .12);
+      cut.addColorStop(0, "rgba(0,0,0,0)");
+      cut.addColorStop(1, "rgba(0,0,0,.95)");
+      g.fillStyle = cut;
+      g.fillRect(0, base - hpx * .08, wpx, hpx);
+      g.globalCompositeOperation = "source-over";
+
+      box.appendChild(cv);
     });
   }
 
