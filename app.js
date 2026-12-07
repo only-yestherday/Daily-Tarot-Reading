@@ -153,7 +153,8 @@
       `<defs><radialGradient id="bk" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#ebbc98"/><stop offset="1" stop-color="#d9a07a"/></radialGradient></defs>` +
       `<rect width="100" height="170" fill="url(#bk)" stroke="none"/>${g}</svg>`;
   }
-  const BACK_ART = backArt();
+  // One shared image for every card back (78 inline copies of the SVG exhausted phone memory)
+  const BACK_ART = `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(backArt().replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}" alt="" draggable="false">`;
 
   // the coffee link is lifted out of the page and re-added below "Start over" with each reading
   const coffeeLink = document.getElementById("coffee");
@@ -205,16 +206,15 @@
   const setZ = (c, z) => { c.el.style.zIndex = z; };
 
   // Warm the image cache up front so a card never flips while its picture is still downloading.
-  function preloadImages() {
-    cards.forEach(c => { const im = new Image(); im.src = imageFile(c); });
-  }
+  // (Only the few cards actually drawn are loaded; preloading all 78 crashed phones.)
+  function preloadImages() {}
   // Flip only once the picture is decoded (otherwise phones show a blank face, then pop).
   function reveal(c) {
     const front = c.el.querySelector(".front");
     front.innerHTML = frontHTML(c);
     const img = front.firstElementChild;
     const flip = () => c.el.classList.add("flipped");
-    if (img && img.decode) Promise.race([img.decode(), sleep(500)]).then(flip, flip);
+    if (img && img.decode) Promise.race([img.decode(), sleep(1500)]).then(flip, flip);
     else flip();
   }
 
@@ -433,7 +433,7 @@
   function narrowRow() {
     // reserve room under the cards for their name labels so the reading panel (bottom 2/3) starts below them
     const m = vh() * .015, avail = vh() / 3 - 2 * m - 62, gapF = .14;
-    const w = Math.min((vw() * .94) / (5 + 4 * gapF), avail / (1.7 * 1.24), 100) * .9;
+    const w = Math.min((vw() * .96) / (5 + 4 * gapF), avail / (1.7 * 1.24), 110);
     const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
     const x0 = vw() / 2 - 2 * pitch;
     const top = m + (avail - h - 2 * s) / 2 + h / 2;
