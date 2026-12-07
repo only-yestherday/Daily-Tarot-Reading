@@ -429,6 +429,11 @@ body {
   #reading p { font-size: 1.06rem; }
 }
 
+/* Phones and tablets (touch devices): sun and moon slightly further apart */
+@media (hover: none) and (pointer: coarse) {
+  body { --edge: clamp(20px, 20vw, 340px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cloud, #stars i, #corona::before { animation: none; }
 }
