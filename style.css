@@ -10,7 +10,7 @@ body {
   --orb: clamp(96px, 15vw, 200px);
   --gold: #e8c170;
   --edge: clamp(32px, 26vw, 420px);
-  font-family: "IM Fell English", Georgia, serif;
+  font-family: "Lora", Georgia, serif;
   color: #f1e6ff;
   -webkit-tap-highlight-color: transparent;
 }
@@ -297,7 +297,7 @@ body {
   left: -5%;
   width: 110%;
   text-align: center;
-  font-family: "IM Fell English", Georgia, serif;
+  font-family: "Lora", Georgia, serif;
   font-size: clamp(12px, 1.05vw, 15px);
   line-height: 1.25;
   color: #f6e9ff;
@@ -347,8 +347,8 @@ body {
 #reading.open { opacity: 1; transform: none; pointer-events: auto; }
 
 #reading h2 {
-  font-family: "Cinzel Decorative", serif;
-  font-weight: 700;
+  font-family: "Pirata One", "Cinzel Decorative", serif;
+  font-weight: normal;
   font-size: clamp(1.5rem, 2.4vw, 2rem);
   color: #f3d58f;
   text-shadow: 0 0 18px rgba(232, 193, 112, .45);
@@ -493,7 +493,7 @@ body {
 }
 #intro-title p {
   margin: .4em 0 0;
-  font-family: "IM Fell English", serif;
+  font-family: "Lora", serif;
   font-style: italic;
   font-size: clamp(.8rem, 1.5vw, 1rem);
   letter-spacing: .1em;
