@@ -201,7 +201,7 @@
       c.sized = true;
     }
     s.transform = `translate3d(${x - BASE_W / 2}px, ${y - BASE_H / 2}px, 0) rotate(${rot}deg) ` +
-      `translateY(${-lift * BASE_W / w}px) scale(${w / BASE_W})`;
+      `translateY(${-lift}px) scale(${w / BASE_W})`; // lift is in screen pixels (applied before the scale)
   }
   const setZ = (c, z) => { c.el.style.zIndex = z; };
 
@@ -559,7 +559,8 @@
     deckRest.forEach(d => { d.el.style.transitionDelay = ""; });
 
     reveal(c);
-    await w(2200);
+    // phones and tablets move on sooner (the flip itself takes the first second)
+    await w(isNarrow() || window.matchMedia("(pointer: coarse)").matches ? 1400 : 2200);
 
     // cascade: the chosen card moves to the top-left spot…
     phase = "reading";
