@@ -559,3 +559,30 @@ body {
 #share-modal .share-load { font-style: italic; color: #c9b3e6; }
 #share-modal .share-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: 1rem; }
 #share-modal .magic-btn { margin: 0; text-decoration: none; display: inline-block; font-size: .85rem; }
+
+/* ---------- Choosing countdown ---------- */
+#countdown {
+  position: fixed;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  pointer-events: none;
+  font-family: "Cinzel Decorative", serif;
+  font-weight: 700;
+  font-size: clamp(4rem, 14vmin, 9rem);
+  color: var(--gold);
+  text-shadow: 0 0 .3em rgba(232, 193, 112, .7), 0 0 .8em rgba(160, 90, 220, .6);
+  opacity: 0;
+}
+#countdown.show { opacity: .85; }
+#countdown.tick { animation: count-tick 1s ease-out; }
+@keyframes count-tick {
+  0% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+  25% { opacity: .9; }
+  100% { transform: translate(-50%, -50%) scale(.9); opacity: .5; }
+}
+.card.auto-pick .face { animation: auto-glow .6s ease-in-out infinite alternate; }
+@keyframes auto-glow {
+  from { box-shadow: 0 0 1.2em .3em rgba(255, 214, 140, .8); filter: brightness(1); }
+  to { box-shadow: 0 0 2.6em .9em rgba(255, 230, 170, 1), 0 0 4em 1.4em rgba(190, 120, 255, .6); filter: brightness(1.25); }
+}

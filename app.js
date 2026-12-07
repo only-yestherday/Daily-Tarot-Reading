@@ -340,6 +340,47 @@
     table.classList.add("interactive");
     exitBtn.classList.add("show");
     setHint("Choose the card that calls to you");
+    run(() => arrivalCountdown(w));
+  }
+
+  /* ---------- Countdown: if no card is chosen, the deck chooses ---------- */
+  const countdownEl = document.getElementById("countdown");
+  const COUNTDOWN_SECS = 10;
+  let countdownToken = 0;
+  function stopCountdown() {
+    countdownToken++;
+    countdownEl.classList.remove("show", "tick");
+  }
+  async function arrivalCountdown(w) {
+    const token = ++countdownToken;
+    const alive = () => token === countdownToken && phase === "arch";
+    for (let n = COUNTDOWN_SECS; n > 0; n--) {
+      countdownEl.textContent = n;
+      countdownEl.classList.remove("tick"); void countdownEl.offsetWidth;
+      countdownEl.classList.add("show", "tick");
+      await w(1000);
+      if (!alive()) return;
+    }
+    countdownEl.classList.remove("show", "tick");
+    // keep the user's own pick if one is highlighted; otherwise choose at random
+    const c = selected || order[randInt(order.length)];
+    phase = "autopick";
+    table.classList.remove("interactive");
+    exitBtn.classList.remove("show");
+    if (selected !== c) {
+      const prev = selected;
+      if (prev) prev.el.classList.remove("selected");
+      selected = c;
+      c.el.classList.add("selected");
+      refreshArchCard(prev);
+      refreshArchCard(c);
+    }
+    const hv = hovered; hovered = null; refreshArchCard(hv);
+    c.el.classList.add("auto-pick");
+    setHint("Time is up. The cards have chosen for you…");
+    await w(1800);
+    c.el.classList.remove("auto-pick");
+    await chooseCard(c);
   }
 
   table.addEventListener("click", e => {
@@ -432,6 +473,7 @@
   }
 
   async function chooseCard(c) {
+    stopCountdown();
     const w = guard();
     phase = "dealing";
     exitBtn.classList.remove("show");
@@ -914,6 +956,7 @@
   // Back to the very first page: the sun and moon drift apart and the sunset returns.
   async function resetToIntro() {
     gen++;                              // stops anything still animating
+    stopCountdown();
     const w = guard();
     phase = "resetting";
     exitBtn.classList.remove("show");
@@ -929,7 +972,7 @@
     // put every card back the way it started, while nothing is visible
     table.classList.add("notrans");
     cards.forEach(c => {
-      c.el.classList.remove("flipped", "labeled", "selected", "fast", "in-deck");
+      c.el.classList.remove("flipped", "labeled", "selected", "auto-pick", "fast", "in-deck");
       c.el.querySelector(".front").innerHTML = "";
       c.el.querySelector(".card-label").innerHTML = "";
       c.el.style.transitionDelay = "";
