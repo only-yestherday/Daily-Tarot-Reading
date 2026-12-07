@@ -469,7 +469,7 @@
     const top = m + (avail - h - 2 * s) / 2 + h / 2;
     return {
       w,
-      deck: { x: x0, y: top + s },
+      deck: { x: x0, y: top },
       spots: [
         { x: x0 + pitch, y: top },
         { x: x0 + 2 * pitch, y: top + s },
