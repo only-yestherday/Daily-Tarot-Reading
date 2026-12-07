@@ -771,9 +771,21 @@
     return y + lh;
   }
 
+  // Opened by double-click (file://), browsers refuse to export a canvas holding normal image files,
+  // so the poster uses an embedded copy of the card art (loaded only when sharing).
+  function loadPosterArt() {
+    if (window.POSTER_IMGS) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = "posterimgs.js"; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+
   async function makePoster() {
     const list = drawn.slice(0, 4);
-    const imgs = await Promise.all(list.map(c => loadImg(imageFile(c))));
+    await loadPosterArt();
+    const imgs = await Promise.all(list.map(c => loadImg(window.POSTER_IMGS[imageFile(c).split("/").pop()])));
     const W = 1080, H = 1640;
     const cv = Object.assign(document.createElement("canvas"), { width: W, height: H });
     const ctx = cv.getContext("2d");
@@ -860,7 +872,7 @@
       prev.innerHTML = ""; prev.appendChild(img);
     } catch (e) {
       posterBlob = null;
-      prev.innerHTML = "<span class='share-load'>Couldn't build the poster. Open the page through a web server (not file://) and try again.</span>";
+      prev.innerHTML = "<span class='share-load'>Couldn't build the poster. Please try again.</span>";
     }
     const mkFile = () => new File([posterBlob], "tarot-reading.png", { type: "image/png" });
     m.querySelector(".share-dl").onclick = async () => {
@@ -890,12 +902,12 @@
     actions.id = "actions";
     panel.appendChild(actions);
     const end = appendRising(["<h2>Y<span class=\"ostar\"><i></i>o</span>ur Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
-    // "Click to clarify" disappears once it has been used; "Start over" stays.
+    // "One more card to clarify" disappears once it has been used; "Start over" stays.
     readingTime = new Date();
     addButton("Share your results", end + .3, () => {}, "share");
     actions.querySelector(".share").replaceWith(actions.querySelector(".share").cloneNode(true));
     actions.querySelector(".share").addEventListener("click", () => openShare());
-    addButton("Click to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
+    addButton("One more card to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
     addButton("Start over", end + .6, () => run(resetToIntro), "ghost");
     // the coffee button lives inside the reading, so it comes and goes with the cards
     const coffee = document.createElement("div");
