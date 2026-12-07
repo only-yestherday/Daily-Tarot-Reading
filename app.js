@@ -122,7 +122,7 @@
       cv.height = Math.round(hpx * dpr);
       cv.className = "cloud";
       cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none`;
+        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;filter:blur(${Math.max(1.5, wpx * .012).toFixed(1)}px);opacity:.82`;
       const g = cv.getContext("2d");
       g.scale(dpr, dpr);
 
@@ -160,7 +160,7 @@
       const blob = (x, y, r, col, a, soft) => {
         const grad = g.createRadialGradient(x, y, r * soft, x, y, r);
         grad.addColorStop(0, `rgba(${col},${a})`);
-        grad.addColorStop(.6, `rgba(${col},${a * .8})`);
+        grad.addColorStop(.5, `rgba(${col},${a * .45})`);
         grad.addColorStop(1, `rgba(${col},0)`);
         g.fillStyle = grad;
         g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -170,19 +170,19 @@
 
       puffs.sort((p, q) => q.r - p.r); // big first, small crisp puffs on top
       const u = wpx * .01;
-      paint(shade, .75, u * .8, u * 1.4, 1.02, .35);        // grey-blue shadow side
-      paint(mid, .9, -u * .2, -u * .5, .92, .4);            // soft mid-tone
-      paint(white, .95, -u * 1.2, -u * 2.2, .72, .45);      // bright sunlit tops
+      paint(shade, .5, u * .8, u * 1.4, 1.1, 0);        // grey-blue shadow side
+      paint(mid, .6, -u * .2, -u * .5, 1, 0);            // soft mid-tone
+      paint(white, .7, -u * 1.2, -u * 2.2, .78, 0);      // bright sunlit tops
 
       // frayed, feathery edge: tiny faint puffs scattered just outside the mass
       puffs.forEach(p => {
         if (p.d > 1) return;
-        const m = p.d === 0 ? 3 : 2;
+        const m = p.d === 0 ? 7 : 4;
         for (let i = 0; i < m; i++) {
           const a = rnd(Math.PI * .9, Math.PI * 2.1);
-          const dist = p.r * rnd(.9, 1.5);
-          const r = p.r * rnd(.1, .25);
-          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r, white, rnd(.2, .45), .2);
+          const dist = p.r * rnd(.9, 1.9);
+          const r = p.r * rnd(.15, .4);
+          blob(p.x + Math.cos(a) * dist, p.y + Math.sin(a) * dist * .8, r, white, rnd(.12, .3), 0);
         }
       });
 
