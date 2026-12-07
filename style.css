@@ -377,6 +377,7 @@ body {
   margin-bottom: .6rem;
 }
 #reading .keys { font-style: italic; color: #c9b3e6; font-size: 1rem; }
+#r-line { display: none; }
 #reading .divider { text-align: center; color: var(--gold); margin: 1.6rem 0 .4rem; letter-spacing: .6em; }
 #reading .note { font-size: .9rem; color: #a995c4; margin-top: 2rem; font-style: italic; }
 
@@ -411,15 +412,69 @@ body {
 
 /* Phones and tall screens: cards on top, reading on the bottom half */
 @media (max-width: 819px), (max-aspect-ratio: 9/10) {
+  /* top third: the cards, with the writing for each card beneath them.
+     a starry dotted line.  below it: the analysis. */
   #reading {
-    top: auto; left: 0; right: 0;
+    top: 0; bottom: 0; left: 0; right: 0;
     width: auto;
-    height: calc(var(--vh, 1vh) * 66.6);
-    padding: 2rem 1.3rem 3rem;
-    background: linear-gradient(to top, rgba(12, 3, 24, .96) 0%, rgba(12, 3, 24, .9) 85%, rgba(12, 3, 24, 0) 100%);
-    transform: translateY(30px);
+    padding: 0;
+    background: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: none;
+    pointer-events: none;
+  }
+  #reading.open { pointer-events: none; }
+  #r-top {
+    flex: 0 0 calc(var(--vh, 1vh) * 33.3);
+    box-sizing: border-box;
+    padding: var(--cardzone, 20vh) 1.1rem .5rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #r-card-text {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    pointer-events: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(232, 193, 112, .4) transparent;
+  }
+  #r-card-text h2 { display: none; }
+  #r-card-text h3 { font-size: .74rem; margin: .7rem 0 .1rem; }
+  #r-card-text h3:first-of-type { margin-top: 0; }
+  #r-card-text h4 { font-size: 1rem; margin-bottom: .15rem; }
+  #r-card-text p { font-size: .94rem; line-height: 1.5; margin-bottom: .35rem; }
+  #r-line {
+    display: block;
+    flex: 0 0 14px;
+    position: relative;
+    z-index: 2;
+    margin: 0 4%;
+    /* clusters of tiny stars that read as a dotted line */
+    background:
+      radial-gradient(circle, #fff 0 1px, transparent 1.6px) 0 50% / 13px 14px repeat-x,
+      radial-gradient(circle, #ffe2a8 0 .8px, transparent 1.4px) 5px 3px / 13px 14px repeat-x,
+      radial-gradient(circle, #d4b0ff 0 .8px, transparent 1.4px) 9px 10px / 13px 14px repeat-x,
+      radial-gradient(circle, rgba(255, 255, 255, .9) 0 1.5px, transparent 2.2px) 0 50% / 39px 14px repeat-x;
+    filter: drop-shadow(0 0 3px rgba(232, 193, 112, .8));
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  }
+  #r-bottom {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    pointer-events: auto;
+    padding: 1.1rem 1.3rem 3rem;
+    background: linear-gradient(to bottom, rgba(12, 3, 24, .82), rgba(12, 3, 24, .95));
+    scrollbar-width: thin;
+    scrollbar-color: rgba(232, 193, 112, .4) transparent;
   }
   #reading p { font-size: 1.06rem; }
+  #r-bottom .divider { display: none; }
 }
 
 /* Phones and tablets (touch devices): sun and moon slightly further apart */

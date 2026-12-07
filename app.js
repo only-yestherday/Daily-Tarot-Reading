@@ -424,7 +424,10 @@
   // phones and tablets: the deck sits at the left of one row, the four cards follow beside it
   function narrowRow() {
     // reserve room under the cards for their name labels so the reading panel (bottom 2/3) starts below them
-    const m = vh() * .015, avail = vh() / 3 - 2 * m - 62, gapF = .14;
+    // cards + name labels get the top ~20%; the card writing fills the rest of the top third
+    const zone = vh() * .2;
+    document.documentElement.style.setProperty("--cardzone", zone + "px");
+    const m = vh() * .01, avail = zone - 2 * m - 34, gapF = .14;
     const w = Math.min((vw() * .94) / (5 + 4 * gapF), avail / (1.7 * 1.24), 100) * .9;
     const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
     const x0 = vw() / 2 - 2 * pitch;
@@ -731,15 +734,16 @@
   }
 
   let actions = null; // the button area at the bottom of the reading
+  let topEl = null, bottom = null; // card writing (top third on phones) / analysis (below the line)
 
   // New paragraphs always slot in above the buttons.
-  function appendRising(htmlParts, startDelay = 0) {
+  function appendRising(htmlParts, startDelay = 0, target = null) {
     htmlParts.forEach((html, i) => {
       const div = document.createElement("div");
       div.className = "rise";
       div.style.animationDelay = (startDelay + i * 0.7) + "s";
       div.innerHTML = html;
-      panel.insertBefore(div, actions);
+      if (target) target.appendChild(div); else bottom.insertBefore(div, actions);
     });
     return startDelay + htmlParts.length * 0.7;
   }
@@ -923,10 +927,14 @@
   function showReading() {
     panel.innerHTML = "";
     panel.scrollTop = 0;
+    panel.innerHTML = '<div id="r-top"><div id="r-card-text"></div></div><div id="r-line" aria-hidden="true"></div><div id="r-bottom"></div>';
+    topEl = panel.querySelector("#r-card-text");
+    bottom = panel.querySelector("#r-bottom");
     actions = document.createElement("div");
     actions.id = "actions";
-    panel.appendChild(actions);
-    const end = appendRising(["<h2>Y<span class=\"ostar\"><i></i>o</span>ur Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
+    bottom.appendChild(actions);
+    const e1 = appendRising(["<h2>Y<span class=\"ostar\"><i></i>o</span>ur Reading</h2>", ...buildReading(drawn.slice(0, 3))], 0, topEl);
+    const end = appendRising(buildAnalysis(drawn.slice(0, 3)), e1);
     // "One more card to clarify" disappears once it has been used; "Start over" stays.
     readingTime = new Date();
     addButton("Share your results", end + .3, () => {}, "share");
@@ -953,13 +961,17 @@
     label(cl, "✧ Clarifier");
     // the analysis is rewritten so that it takes the clarifier into account
     panel.querySelectorAll(".analysis").forEach(n => n.parentElement.remove());
-    const end = appendRising([...buildClarifier(cl, drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3), cl)]);
+    const e1 = appendRising(buildClarifier(cl, drawn.slice(0, 3)), 0, topEl);
+    const end = appendRising(buildAnalysis(drawn.slice(0, 3), cl), e1);
     const note = document.createElement("p");
     note.className = "note rise";
     note.style.animationDelay = end + "s";
     note.textContent = "For reflection and entertainment. You hold the pen that writes your story.";
-    panel.insertBefore(note, actions);
-    setTimeout(() => panel.scrollTo({ top: panel.scrollHeight, behavior: "smooth" }), 400);
+    bottom.insertBefore(note, actions);
+    setTimeout(() => {
+      topEl.scrollTo({ top: 1e5, behavior: "smooth" });
+      (isNarrow() ? bottom : panel).scrollTo({ top: 1e5, behavior: "smooth" });
+    }, 400);
   }
 
   /* ------------------------------------------------------------------
