@@ -324,7 +324,7 @@
   async function shuffleAndSpread(w) {
     phase = "stack";
     setHint("Shuffling the deck…");
-    await shuffleShow(2000, w);
+    await shuffleShow(1000, w);
 
     // Real, unbiased shuffle — and roughly one card in three lands upside down.
     order = shuffleInPlace([...cards]);
@@ -529,7 +529,7 @@
 
     three.forEach((c, i) => {
       out.push(
-        `<h3>${["I", "II", "III"][i]} · ${POSITIONS[i]}</h3>` +
+        `<h3 class="pos">${["I", "II", "III"][i]} · ${POSITIONS[i]}</h3>` +
         `<h4>${c.name}${c.reversed ? ", reversed" : ""}</h4>` +
         `<p>${meaning(c)}</p>` +
         `<p class="keys">${cap(keys(c).join(" · "))}</p>` + classic(c)
@@ -688,13 +688,27 @@
     return btn;
   }
 
+  // Measure the real "o" glyph so the star sits at its exact centre in whatever font is loaded.
+  function calibrateStars() {
+    const ctx = document.createElement("canvas").getContext("2d");
+    document.querySelectorAll(".ostar").forEach(el => {
+      const cs = getComputedStyle(el);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const m = ctx.measureText("o"), px = parseFloat(cs.fontSize);
+      el.style.setProperty("--ox", ((m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 / px) + "em");
+      el.style.setProperty("--oy", ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 / px) + "em");
+    });
+  }
+  calibrateStars();
+  if (document.fonts) document.fonts.ready.then(calibrateStars);
+
   function showReading() {
     panel.innerHTML = "";
     panel.scrollTop = 0;
     actions = document.createElement("div");
     actions.id = "actions";
     panel.appendChild(actions);
-    const end = appendRising(["<h2>Your Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
+    const end = appendRising(["<h2>Y<span class=\"ostar\"><i></i>o</span>ur Reading</h2>", ...buildReading(drawn.slice(0, 3)), ...buildAnalysis(drawn.slice(0, 3))]);
     // "Click to clarify" disappears once it has been used; "Start over" stays.
     addButton("Click to clarify", end + .3, btn => { btn.remove(); run(drawClarifier); });
     addButton("Start over", end + .6, () => run(resetToIntro), "ghost");
@@ -705,6 +719,7 @@
     coffee.innerHTML = COFFEE_HTML;
     actions.appendChild(coffee);
     panel.classList.add("open");
+    calibrateStars();
   }
 
   async function drawClarifier() {
@@ -734,11 +749,11 @@
     coffeeLink.classList.add("gone");
     introTitle.classList.add("gone");
     startBtn.disabled = true;
-    await w(400);
+    await w(200);
     body.classList.add("eclipsing");   // the sun and moon glide together
-    await w(2400);
+    await w(1400);
     body.classList.add("night");       // the moon covers the sun: purple night and stars
-    await w(3600);
+    await w(1800);
     body.classList.add("faded");       // the eclipse fades into the background
 
     // the deck appears in the center
@@ -746,9 +761,9 @@
     layoutStack(cards);
     void table.offsetWidth;
     table.classList.remove("notrans");
-    await w(300);
+    await w(150);
     table.classList.add("show");
-    await w(800);
+    await w(400);
     await shuffleAndSpread(w);
   }
   startBtn.addEventListener("click", () => run(runIntro));
