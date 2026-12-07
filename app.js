@@ -75,11 +75,12 @@
   }
 
   /* ------------------------------------------------------------------
-   * Sky: stars and realistic clouds
+   * Sky: stars
    * ------------------------------------------------------------------ */
   function buildStars() {
     const box = $("#stars");
-    const count = clamp(Math.round(vw() * vh() / 5500), 90, 280);
+    const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    const count = clamp(Math.round(vw() * vh() / 5500), 90, touch ? 110 : 280);
     for (let i = 0; i < count; i++) {
       const s = document.createElement("i");
       const big = Math.random() < .08;
@@ -91,112 +92,6 @@
         `animation-duration:${1.6 + Math.random() * 3.5}s;animation-delay:${-Math.random() * 5}s`;
       box.appendChild(s);
     }
-  }
-
-  // Realistic wispy clouds from layered noise, not stacked circles. Each cloud
-  // is a density field (a few stretched blobs, domain-warped, plus fractal
-  // noise squashed into horizontal streaks) shaded as if lit from above-left:
-  // thick parts under denser air go grey-blue, thin edges glow white and fade
-  // out. It is computed once at low resolution (fast) and the browser's smooth
-  // upscaling gives the soft, blurry look. Every cloud is different.
-  function buildClouds() {
-    const box = $("#clouds");
-    const specs = [
-      { x: -4, y: 4, w: 40, ar: .42, wisp: .35 }, { x: 56, y: 6, w: 34, ar: .3, wisp: .8 },
-      { x: 34, y: 25, w: 26, ar: .3, wisp: .6 }, { x: 70, y: 34, w: 30, ar: .36, wisp: .45 },
-      { x: 0, y: 54, w: 36, ar: .34, wisp: .55 }, { x: 58, y: 62, w: 38, ar: .38, wisp: .4 },
-      { x: 28, y: 72, w: 24, ar: .28, wisp: .85 }
-    ];
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-    const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-
-    specs.forEach(s => {
-      const wpx = Math.max(180, s.w / 100 * vw());
-      const hpx = wpx * s.ar;
-      const W = Math.round(Math.min(360, Math.max(160, wpx / 2.4)));
-      const H = Math.round(W * s.ar);
-      const low = s.y / 75; // 0 = high in the blue, 1 = low near the orange horizon
-      const mix = (a, b) => a + (b - a) * low;
-      const white = [255, mix(255, 240), mix(255, 222)];
-      const dark  = [mix(138, 206), mix(155, 152), mix(192, 162)];
-
-      // seeded value noise
-      const perm = new Uint8Array(512), vals = new Float32Array(256);
-      const order = Array.from({ length: 256 }, (_, i) => i);
-      for (let i = 255; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-      for (let i = 0; i < 512; i++) perm[i] = order[i & 255];
-      for (let i = 0; i < 256; i++) vals[i] = Math.random();
-      const lat = (xi, yi) => vals[perm[perm[xi & 255] + (yi & 255)]];
-      const noise = (x, y) => {
-        const xi = Math.floor(x), yi = Math.floor(y);
-        const fx = x - xi, fy = y - yi;
-        const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-        const a = lat(xi, yi), b = lat(xi + 1, yi), c = lat(xi, yi + 1), d = lat(xi + 1, yi + 1);
-        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-      };
-      const fbm = (x, y, oct) => {
-        let sum = 0, amp = .5, norm = 0;
-        for (let o = 0; o < oct; o++) { sum += noise(x, y) * amp; norm += amp; x *= 2.03; y *= 2.03; amp *= .5; }
-        return sum / norm;
-      };
-
-      // a few stretched blobs make the overall silhouette, different every time
-      const blobs = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => ({
-        cx: rnd(.25, .75), cy: rnd(.4, .58), rx: rnd(.12, .27), ry: rnd(.1, .2) * (1 - s.wisp * .5)
-      }));
-      const ox = rnd(0, 50), oy = rnd(0, 50);
-
-      const dens = new Float32Array(W * H);
-      for (let py = 0; py < H; py++) {
-        for (let px = 0; px < W; px++) {
-          const u = px / W, v = py / H * s.ar; // keep noise isotropic in real shape
-          const vv0 = py / H;
-          // domain warp pulls the shape into irregular, drifting tendrils
-          const wx = (fbm(u * 3 + ox, v * 6 + oy, 3) - .5) * .32;
-          const wy = (fbm(u * 3 + oy, v * 6 + ox, 3) - .5) * .5;
-          const uu = u + wx, vv = vv0 + wy * .6;
-          let env = 0;
-          for (const b of blobs) {
-            const dx = (uu - b.cx) / b.rx, dy = (vv - b.cy) / b.ry;
-            env = Math.max(env, Math.exp(-(dx * dx + dy * dy)));
-          }
-          // squashed vertically => horizontal streaks, like stretched vapour
-          const n = fbm(uu * 5 + ox, vv * 13 * (.5 + s.ar) + oy, 5);
-          let dd = env * 1.25 + (n - .5) * 1.05 - (.3 + .24 * s.wisp);
-          // fade at the canvas borders so nothing is cut off
-          const bx = smooth(0, .1, u) * smooth(0, .1, 1 - u), by = smooth(0, .12, vv0) * smooth(0, .12, 1 - vv0);
-          dd *= bx * by;
-          dens[py * W + px] = smooth(0, .42 + .35 * s.wisp, dd);
-        }
-      }
-
-      const cv = document.createElement("canvas");
-      cv.width = W; cv.height = H;
-      cv.className = "cloud";
-      cv.style.cssText =
-        `left:${s.x}vw;top:${s.y}vh;width:${wpx}px;height:${hpx}px;pointer-events:none;opacity:.92`;
-      const g = cv.getContext("2d");
-      const img = g.createImageData(W, H);
-      const sx = Math.max(1, Math.round(W / 90)), sy = Math.max(2, Math.round(H / 22));
-      for (let py = 0; py < H; py++) {
-        for (let px = 0; px < W; px++) {
-          const i = py * W + px, d = dens[i];
-          if (d <= 0.002) continue;
-          // sample toward the light (up-left): denser there => this spot is in shade
-          const up = dens[Math.max(0, py - sy) * W + Math.max(0, px - sx)];
-          const sh = clamp01(.28 * d + 2.1 * (up - d) + .12 * (1 - d) * 0);
-          const k = sh * .85;
-          const o = i * 4;
-          img.data[o]     = white[0] + (dark[0] - white[0]) * k;
-          img.data[o + 1] = white[1] + (dark[1] - white[1]) * k;
-          img.data[o + 2] = white[2] + (dark[2] - white[2]) * k;
-          img.data[o + 3] = 255 * d * .92;
-        }
-      }
-      g.putImageData(img, 0, 0);
-      box.appendChild(cv);
-    });
   }
 
   /* ------------------------------------------------------------------
@@ -305,9 +200,18 @@
   }
   const setZ = (c, z) => { c.el.style.zIndex = z; };
 
+  // Warm the image cache up front so a card never flips while its picture is still downloading.
+  function preloadImages() {
+    cards.forEach(c => { const im = new Image(); im.src = imageFile(c); });
+  }
+  // Flip only once the picture is decoded (otherwise phones show a blank face, then pop).
   function reveal(c) {
-    c.el.querySelector(".front").innerHTML = frontHTML(c);
-    c.el.classList.add("flipped");
+    const front = c.el.querySelector(".front");
+    front.innerHTML = frontHTML(c);
+    const img = front.firstElementChild;
+    const flip = () => c.el.classList.add("flipped");
+    if (img && img.decode) Promise.race([img.decode(), sleep(500)]).then(flip, flip);
+    else flip();
   }
 
   function setHint(text) {
@@ -515,7 +419,8 @@
   /* ---------- The corner deck ---------- */
   // phones and tablets: the deck sits at the left of one row, the four cards follow beside it
   function narrowRow() {
-    const m = vh() * .015, avail = vh() / 3 - 2 * m, gapF = .14;
+    // reserve room under the cards for their name labels so the reading panel (bottom 2/3) starts below them
+    const m = vh() * .015, avail = vh() / 3 - 2 * m - 62, gapF = .14;
     const w = Math.min((vw() * .94) / (5 + 4 * gapF), avail / (1.7 * 1.24), 100) * .9;
     const h = w * 1.7, pitch = w * (1 + gapF), s = h * .12;
     const x0 = vw() / 2 - 2 * pitch;
@@ -1139,5 +1044,5 @@
   });
 
   buildStars();
-  buildClouds();
+  preloadImages();
 })();

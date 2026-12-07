@@ -46,11 +46,6 @@ body {
   100% { opacity: 1;  transform: scale(1); }
 }
 
-/* ---------- Clouds ---------- */
-#clouds { transition: opacity 3s ease; }
-.night #clouds { opacity: 0; }
-.cloud { position: absolute; }
-
 /* ---------- Sun & Moon ---------- */
 #sun, #moon {
   position: fixed;
@@ -198,9 +193,7 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  perspective: 1400px;
   transition: transform .8s cubic-bezier(.22, .8, .25, 1), width .8s ease, height .8s ease, font-size .8s ease;
-  will-change: transform;
 }
 #table.fast .card, .card.fast { transition-duration: .22s; }
 #table.notrans .card { transition: none !important; }
@@ -209,9 +202,12 @@ body {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  /* perspective lives in the transform itself: one 3D context per card, not two */
+  transform: perspective(1400px) rotateY(0deg);
   transition: transform 1s cubic-bezier(.4, .1, .2, 1);
 }
-.card.flipped .card-inner { transform: rotateY(180deg); }
+.card.flipped .card-inner { transform: perspective(1400px) rotateY(180deg); }
 
 .face {
   position: absolute;
@@ -427,10 +423,16 @@ body {
 /* Phones and tablets (touch devices): sun and moon slightly further apart */
 @media (hover: none) and (pointer: coarse) {
   body { --edge: clamp(20px, 20vw, 340px); }
+  /* lighter effects so phone GPUs keep every animation smooth */
+  #stars i { box-shadow: none; }
+  #stars i.big { box-shadow: 0 0 6px 1px rgba(220, 190, 255, .7); }
+  #corona::before { filter: none; }
+  #sun, #moon { transition: left 2.0s cubic-bezier(.5, 0, .3, 1), opacity 1.6s ease, transform 1.6s ease; }
+  #start-btn { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(25, 12, 45, .6); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cloud, #stars i, #corona::before { animation: none; }
+  #stars i, #corona::before { animation: none; }
 }
 
 /* ---------- Exit button (top right, while the cards are fanned out) ---------- */
@@ -589,8 +591,14 @@ body {
   25% { opacity: .9; }
   100% { transform: translate(-50%, -50%) scale(.9); opacity: .5; }
 }
-.card.auto-pick .face { animation: auto-glow .6s ease-in-out infinite alternate; }
-@keyframes auto-glow {
-  from { box-shadow: 0 0 1.2em .3em rgba(255, 214, 140, .8); filter: brightness(1); }
-  to { box-shadow: 0 0 2.6em .9em rgba(255, 230, 170, 1), 0 0 4em 1.4em rgba(190, 120, 255, .6); filter: brightness(1.25); }
+/* the pulse fades a fixed glow in and out (opacity only) instead of repainting shadows every frame */
+.card.auto-pick .card-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: .6em;
+  box-shadow: 0 0 2.2em .7em rgba(255, 230, 170, 1), 0 0 3.6em 1.2em rgba(190, 120, 255, .6);
+  pointer-events: none;
+  animation: auto-glow .6s ease-in-out infinite alternate;
 }
+@keyframes auto-glow { from { opacity: .25; } to { opacity: 1; } }
