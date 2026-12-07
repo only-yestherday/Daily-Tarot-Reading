@@ -9,6 +9,7 @@ html, body {
 body {
   --orb: clamp(96px, 15vw, 200px);
   --gold: #e8c170;
+  --edge: clamp(16px, 7vw, 110px);
   font-family: "IM Fell English", Georgia, serif;
   color: #f1e6ff;
   -webkit-tap-highlight-color: transparent;
@@ -19,8 +20,8 @@ body {
 /* ---------- Skies ---------- */
 #sky-sunset {
   background: linear-gradient(to bottom,
-    #071433 0%, #12195a 16%, #2a1a72 32%, #45207f 46%, #5e2a86 57%,
-    #b04a80 72%, #ef7444 87%, #ff8a33 100%);
+    #050f2e 0%, #0a1a4d 25%, #11297a 50%, #1a3a8f 68%,
+    #2c4a9a 82%, #5a5a98 93%, #8a6a8c 100%);
 }
 
 #sky-night {
@@ -67,7 +68,7 @@ body {
 }
 
 #sun {
-  left: 36%;
+  left: calc(var(--edge) + var(--orb) / 2);
   z-index: 3;
   background: radial-gradient(circle at 50% 50%, #fffbe6 0%, #ffe08a 30%, #ffb347 65%, #ff8a2b 100%);
   box-shadow: 0 0 50px 18px rgba(255, 180, 90, .65), 0 0 160px 70px rgba(255, 120, 50, .35);
@@ -101,7 +102,7 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 #moon {
-  left: 70%;
+  left: calc(100% - var(--edge) - var(--orb) * 0.52);
   z-index: 4;
   width: calc(var(--orb) * 1.04);
   height: calc(var(--orb) * 1.04);
@@ -124,9 +125,6 @@ body {
     radial-gradient(ellipse 30% 22% at 38% 40%, rgba(165, 165, 155, .32), transparent),
     radial-gradient(ellipse 22% 26% at 66% 60%, rgba(165, 165, 155, .28), transparent),
     radial-gradient(ellipse 18% 14% at 56% 26%, rgba(165, 165, 155, .26), transparent),
-    /* a little rosy blush, for cuteness */
-    radial-gradient(circle at 20% 56%, rgba(255, 160, 180, .3) 0 5%, transparent 9%),
-    radial-gradient(circle at 80% 54%, rgba(255, 160, 180, .26) 0 5%, transparent 9%),
     radial-gradient(circle at 38% 36%, #fffdf2 0%, #ece8d6 55%, #bdbaa8 100%);
   box-shadow: 0 0 40px 10px rgba(230, 235, 255, .45), inset -10px -12px 30px rgba(80, 80, 110, .35);
 }

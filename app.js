@@ -259,7 +259,7 @@
   async function shuffleAndSpread(w) {
     phase = "stack";
     setHint("Shuffling the deck…");
-    await shuffleShow(3000, w);
+    await shuffleShow(2000, w);
 
     // Real, unbiased shuffle — and roughly one card in three lands upside down.
     order = shuffleInPlace([...cards]);
