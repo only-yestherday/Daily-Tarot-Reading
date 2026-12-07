@@ -188,6 +188,79 @@ const drawArt = (() => {
     limb(x - 6 * s, y + 4 * s, x - 6 * s, y + 12 * s, 2.6 * s, col) + limb(x + 6 * s, y + 4 * s, x + 6 * s, y + 12 * s, 2.6 * s, col) +
     C(x + 12 * s * flip, y - 6 * s, .8 * s, O, NS) + C(x + 15 * s * flip, y - 4 * s, 1 * s, O, NS);
 
+  /* ---------- cats! (feet at 0,0, about 32 units tall before scaling) ---------- */
+  const cat = (x, y, s, col, o = {}) => {
+    const flip = o.flip || 1, dark = o.dark || "#2a1636", eye = o.eye || "#ffe36a", pad = o.pad || WHITE;
+    const tail = `M7 -1Q19 -2 16 -15Q15 -20 11 -18`;
+    let m = P(tail, "none", `stroke="${O}" stroke-width="4.4"`) + P(tail, "none", `stroke="${col}" stroke-width="2.8"`) +
+      P("M-8 0Q-10 -14 0 -17Q10 -14 8 0Z", col);
+    if (o.stripe) m += [-10, -7, -4].map(d => P(`M${-7 + (d + 10)} ${d}Q-1 ${d + 2} 5 ${d}`, "none", `stroke="${o.stripe}" stroke-width="1.1"`)).join("");
+    m += E(-3, -.5, 2.8, 1.8, pad) + E(3, -.5, 2.8, 1.8, pad) +
+      P("M-6.4 -23.5L-7 -32L-1.2 -26Z", col) + P("M6.4 -23.5L7 -32L1.2 -26Z", col) +
+      P("M-5.6 -25L-6 -29.5L-2.8 -26Z", PINK, NS) + P("M5.6 -25L6 -29.5L2.8 -26Z", PINK, NS) +
+      C(0, -20, 6.8, col) +
+      E(-2.8, -20.5, 1.7, 1.9, eye, NS) + E(2.8, -20.5, 1.7, 1.9, eye, NS) +
+      E(-2.8, -20.5, .5, 1.5, dark, NS) + E(2.8, -20.5, .5, 1.5, dark, NS) +
+      P("M-1 -18L1 -18L0 -16.8Z", PINK, NS) +
+      P("M-1.8 -15.6Q0 -14.2 1.8 -15.6", "none", `stroke="${dark}" stroke-width=".5"`) +
+      L(-3, -17.2, -10, -18.2, dark, .35) + L(-3, -16.6, -10, -16, dark, .35) + L(3, -17.2, 10, -18.2, dark, .35) + L(3, -16.6, 10, -16, dark, .35);
+    if (o.collar) m += P("M-5.4 -14.6Q0 -12 5.4 -14.6", "none", `stroke="${o.collar}" stroke-width="1.6"`) + C(0, -12.6, 1, GOLD, NS);
+    return G(m, `translate(${f(x)} ${f(y)}) scale(${f(s * flip)} ${f(s)})`);
+  };
+
+  /* ---------- "The Artist": gold-foil cat's eye on black ---------- */
+  const dandelion = (x, y, r) => {
+    let m = "";
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      m += L(x, y, x + r * Math.cos(a), y + r * Math.sin(a), "#d9a528", .5) + C(x + r * Math.cos(a), y + r * Math.sin(a), .55, "#ffd96a", NS);
+    }
+    return m + C(x, y, r * .22, "#ffd96a", NS);
+  };
+  const artistArt = (u, title) => {
+    const GL = "#e6b02e", GL2 = "#ffd96a", BK = "#0e0d0a", PAPER = "#efe8d2";
+    const g = `stroke="${GL}" stroke-width=".9" fill="none" stroke-linecap="round"`;
+    let m = R(0, 0, 100, 140, BK, NS) + `<rect x="3" y="3" width="94" height="134" rx="3" ${g}/><rect x="6" y="6" width="88" height="128" rx="2" stroke="${GL}" stroke-width=".35" fill="none"/>`;
+    // rays
+    for (let i = 0; i < 22; i++) {
+      const a = Math.PI + (i + .5) * Math.PI * 2 / 22 - Math.PI, r1 = 27, r2 = i % 2 ? 34 : 40;
+      m += L(50 + r1 * Math.cos(a), 58 + r1 * Math.sin(a) * .9, 50 + r2 * Math.cos(a), 58 + r2 * Math.sin(a) * .9, GL, i % 2 ? .45 : .8, 'opacity=".85"');
+    }
+    // arched vines + dandelions
+    for (const k of [1, -1]) {
+      const X = v => 50 + k * (v - 50);
+      m += `<path d="M${X(15)} 124Q${X(5)} 70 ${X(28)} 22Q${X(34)} 14 ${X(42)} 12" ${g} stroke-width="1.5"/>` +
+        `<path d="M${X(19)} 120Q${X(11)} 72 ${X(31)} 28" ${g} stroke-width=".5"/>` +
+        [[26, 100, 3.2], [14, 84, 3.6], [13, 62, 3], [20, 42, 3.6], [30, 28, 3]].map(([a, b, r]) => dandelion(X(a), b, r)).join("") +
+        [[22, 104], [12, 72], [16, 50], [25, 34]].map(([a, b]) => P(`M${X(a)} ${b}q${-k * 6} -3 ${-k * 8} 1q${k * 5} 4 ${k * 8} -1`, GL, NS)).join("");
+    }
+    // cats where the bird skulls were
+    m += cat(21, 19, .62, GL, { eye: BK, dark: BK, pad: GL, flip: 1 }) + cat(79, 19, .62, GL, { eye: BK, dark: BK, pad: GL, flip: -1 });
+    // the eye
+    m += P("M25 58Q50 34 75 58Q50 82 25 58Z", PAPER, `stroke="${GL}" stroke-width="1.3"`) +
+      C(50, 58, 12.5, "#8f8a78", `stroke="${GL}" stroke-width=".8"`) + C(50, 58, 9.5, GL, NS) +
+      E(50, 58, 3, 10.5, BK, NS) + C(44, 53, 2.4, "#fff", NS + ' opacity=".9"') +
+      P("M23 58Q50 30 77 58", "none", `stroke="${GL}" stroke-width="2"`);
+    // the golden tear
+    m += P("M46.5 70Q50 79 53.5 70L52 101Q50 106 48 101Z", GL2, `stroke="${GL}" stroke-width=".6"`) +
+      P("M50 108Q46.5 112.5 50 116Q53.5 112.5 50 108Z", GL2, `stroke="${GL}" stroke-width=".6"`);
+    // clouds + paw-wings
+    const wing = k => {
+      const X = v => 50 + k * (v - 50);
+      let w = P(`M${X(8)} 128Q${X(14)} 108 ${X(44)} 114Q${X(38)} 128 ${X(8)} 128Z`, PAPER, `stroke="${GL}" stroke-width=".9"`);
+      for (let i = 0; i < 5; i++) w += P(`M${X(14 + i * 6)} ${125 - i * 2}Q${X(22 + i * 6)} ${119 - i * 2} ${X(30 + i * 6)} ${118}`, "none", `stroke="${GL}" stroke-width=".5"`);
+      // toe beans
+      w += [[16, 124], [20, 119.5], [26, 117.5]].map(([a, b]) => C(X(a), b, 1.5, "#e8a0b8", NS)).join("");
+      return w + P(`M${X(23)} 127.5q${k * 2} -5 ${k * 7} -4q${k * 3} 3 ${-k * 2} 5Z`, "#e8a0b8", NS);
+    };
+    m += wing(1) + wing(-1) +
+      [[34, 108], [66, 108]].map(([a, b]) => P(`M${a - 14} ${b + 6}Q${a - 14} ${b - 4} ${a - 4} ${b - 3}Q${a} ${b - 10} ${a + 7} ${b - 4}Q${a + 16} ${b - 4} ${a + 14} ${b + 6}Z`, "#d8d4c8", `stroke="${GL}" stroke-width=".6"`)).join("") +
+      cat(50, 124, .5, GL, { eye: BK, dark: BK, pad: GL });
+    if (title) m += R(22, 126.5, 56, 8, "#1b1a14", `stroke="${GL}" stroke-width=".6"`) +
+      `<text x="50" y="132.4" text-anchor="middle" font-family="Cinzel Decorative, Georgia, serif" font-size="5" font-weight="700" fill="${GL2}" stroke="none">THE ARTIST</text>`;
+    return m;
+  };
+
   const MAJ = [
     // 0 The Fool
     u => bg(u, "#8fd3f5", "#fdeab8") + sun(24, 22, 10) + cloud(58, 20, .7) +
@@ -197,14 +270,25 @@ const drawArt = (() => {
       person(42, 106, 64, { robe: ORANGE, hat: "cap", hatc: RED, armR: [16, -14], armL: [-8, 14], trim: GOLD }) +
       L(56, 58, 80, 44, O, 3.2) + L(56, 58, 80, 44, BROWN, 1.6) + C(80, 43, 6, RED) + C(80, 43, 2.4, GOLD) + C(24, 80, 2.6, WHITE) +
       C(8, 112, 2.2, PINK) + C(14, 117, 2, WHITE) + sparkle(14, 28, 4) + sparkle(90, 62, 3),
-    // 1 The Magician
-    u => bg(u, "#fbe27a", "#fff0c0") + hill(120, GREEN, 4) +
-      `<path d="M34 24C34 14 46 14 50 24C54 34 66 34 66 24C66 14 54 14 50 24C46 34 34 34 34 24Z" fill="none" stroke="${PURP}" stroke-width="2"/>` +
-      person(50, 106, 78, { robe: RED, cape: WHITE, armR: [16, -26], armL: [-6, 24], trim: GOLD, hair: BROWN }) +
+    // 1 The Magician (Rider-Waite style, with cats)
+    u => bg(u, "#fbd84a", "#ffe98a") +
+      // hanging roses, top corners
+      [[8, 8], [16, 14], [6, 22], [92, 8], [84, 15], [94, 24]].map(([x, y]) => C(x, y, 3.6, RED) + C(x, y, 1.4, "#e8604c", NS) + P(`M${x - 5} ${y + 3}q4 3 8 0q-4 6 -8 0Z`, GREEN, NS)).join("") +
+      `<path d="M34 24C34 14 46 14 50 24C54 34 66 34 66 24C66 14 54 14 50 24C46 34 34 34 34 24Z" fill="none" stroke="${O}" stroke-width="2"/>` +
+      // robe, white tunic, serpent belt
+      person(50, 106, 78, { robe: RED, cape: WHITE, armR: [16, -26], armL: [-6, 24], trim: GOLD, hair: "#3a2418" }) +
       L(72, 40, 85, 14, O, 4) + L(72, 40, 85, 14, WHITE, 2.4) + C(85, 14, 1.8, GOLD) +
-      R(8, 92, 84, 6, BROWN) + R(14, 98, 5, 28, BROWN) + R(81, 98, 5, 28, BROWN) +
-      at(24, 86, .5, cupE) + at(42, 86, .5, swordE) + at(60, 86, .5, pentE) + at(78, 85, .5, wandE) +
-      C(8, 114, 3.2, RED) + C(92, 112, 3.2, RED) + C(15, 120, 2.6, WHITE) + sparkle(20, 30, 3.5) + sparkle(84, 50, 3),
+      // the table with the four suits
+      R(6, 92, 88, 6, "#c4532a") + R(12, 98, 5, 28, "#c4532a") + R(83, 98, 5, 28, "#c4532a") +
+      at(16, 86, .5, cupE) + at(30, 86, .5, swordE) + at(44, 86, .5, pentE) + at(58, 86, .5, wandE) +
+      // a black cat sits on the table among the suits
+      cat(78, 92, .75, "#26232e", { eye: "#ffe36a", dark: "#000", pad: "#26232e", collar: RED }) +
+      // lilies and roses in the garden, and a ginger tabby watching the Magician
+      hill(124, GREEN, 3) +
+      [[18, 116], [92, 118], [10, 125], [74, 124]].map(([x, y]) => C(x, y, 3.2, RED) + C(x, y, 1.2, "#e8604c", NS)).join("") +
+      [[30, 126], [60, 125]].map(([x, y]) => P(`M${x} ${y}q-4 -6 0 -10q4 4 0 10Z`, WHITE)).join("") +
+      cat(40, 134, .85, "#e8873a", { stripe: "#b9581c", eye: "#7ad06a", pad: WHITE, flip: -1 }) +
+      sparkle(20, 40, 3.5) + sparkle(84, 56, 3),
     // 2 The High Priestess
     u => bg(u, "#1f2f78", "#6a7fd0") + star(14, 12, 2.6) + star(86, 14, 2.6) + sparkle(30, 12, 3) +
       pillar(4, 16, "#3a3a52") + pillar(80, 16, WHITE) +
@@ -413,7 +497,7 @@ const drawArt = (() => {
     return s;
   };
 
-  return c => {
+  const draw = c => {
     const u = c.id;
     let inner;
     if (c.arcana === "major") inner = MAJ[c.number](u);
@@ -423,4 +507,10 @@ const drawArt = (() => {
     return `<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" ` +
       `stroke="${O}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
   };
+
+  // The gold-foil cat's eye ("The Artist"): used as the card back; title = true adds the name banner.
+  draw.artist = (title = false) =>
+    `<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#2a1636" stroke-width="0">` +
+    `${artistArt(title ? "artist-t" : "artist", title)}</svg>`;
+  return draw;
 })();

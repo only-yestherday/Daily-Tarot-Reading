@@ -20,6 +20,7 @@ Double-click **index.html**. It opens in your web browser. Nothing to install.
 
 - `index.html`: the page
 - `style.css`: colors, sky, cards, and fonts
-- `cards.js`: all 78 cards and their meanings
-- `art.js`: the storybook illustrations for every card
+- `sources.js`: meanings gathered from outside sources (A. E. Waite's 1910 *Pictorial Key to the Tarot* and Biddy Tarot's keywords) for all 78 cards
+- `cards.js`: all 78 cards and their meanings, cross-checked and enriched with `sources.js`
+- `art.js`: the storybook illustrations for every card, including a cat-filled Rider-Waite-style Magician and the gold-foil cat's-eye "The Artist" design used for every card back
 - `app.js`: the animations, shuffling, and reading

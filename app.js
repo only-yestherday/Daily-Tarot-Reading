@@ -111,6 +111,9 @@
   const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
     "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
 
+  // every card back is the gold-foil cat's eye
+  const BACK_ART = drawArt.artist();
+
   const cards = DECK.map(c => ({ ...c, reversed: false, el: null }));
   const byId = {};
 
@@ -129,7 +132,7 @@
     el.className = "card";
     el.dataset.id = c.id;
     el.innerHTML =
-      `<div class="card-inner"><div class="face back"></div><div class="face front"></div></div>` +
+      `<div class="card-inner"><div class="face back">${BACK_ART}</div><div class="face front"></div></div>` +
       `<div class="card-label"></div>`;
     c.el = el;
     byId[c.id] = c;
@@ -431,6 +434,11 @@
   const keys = c => (c.reversed ? c.rev : c.up);
   const meaning = c => (c.reversed ? c.revText : c.upText);
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  // A. E. Waite's 1910 meaning for this card, in its upright or reversed form (when he gives one)
+  const classic = c => {
+    const t = c.reversed ? c.classicRev : c.classicUp;
+    return t ? `<p class="classic"><b>Classic (Waite, 1910):</b> ${t}</p>` : "";
+  };
 
   function buildReading(three) {
     const out = [];
@@ -462,7 +470,7 @@
         `<h3>${["I", "II", "III"][i]} · ${POSITIONS[i]}</h3>` +
         `<h4>${c.name}${c.reversed ? ", reversed" : ""}</h4>` +
         `<p>${meaning(c)}</p>` +
-        `<p class="keys">${cap(keys(c).join(" · "))}</p>`
+        `<p class="keys">${cap(keys(c).join(" · "))}</p>` + classic(c)
       );
     });
 
@@ -494,7 +502,7 @@
       `<div class="divider">✦ ☽ ✦</div><h3>✧ The Clarifying Card</h3>` +
       `<h4>${cl.name}${cl.reversed ? ", reversed" : ""}</h4>` +
       `<p>${meaning(cl)}</p>` +
-      `<p class="keys">${cap(keys(cl).join(" · "))}</p>`
+      `<p class="keys">${cap(keys(cl).join(" · "))}</p>` + classic(cl)
     );
     let text =
       `This card sheds light on ${last.name}. Where that card speaks of <em>${keys(last)[0]}</em>, ` +

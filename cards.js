@@ -218,3 +218,26 @@ const DECK = (() => {
   }
   return deck;
 })();
+
+/*
+ * Cross-check each card against the two outside sources in sources.js:
+ *  - keywords: the app's own keywords come first (the reading's narrative leans on them),
+ *    then any new keywords from Biddy Tarot are added, without duplicates.
+ *  - classic: A. E. Waite's 1910 divinatory meaning, shown beside the modern reading.
+ */
+for (const c of DECK) {
+  const src = typeof SOURCES !== "undefined" && SOURCES[c.id];
+  if (!src) continue;
+  const norm = s => s.toLowerCase().replace(/^(a|an|the)\s+/, "").replace(/[^a-z ]/g, "").trim();
+  const merge = (own, extra) => {
+    const out = own.slice(), seen = new Set(own.map(norm));
+    for (const k of extra.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)) {
+      if (!seen.has(norm(k)) && out.length < 8) { seen.add(norm(k)); out.push(k); }
+    }
+    return out;
+  };
+  c.up = merge(c.up, src.k[0]);
+  c.rev = merge(c.rev, src.k[1]);
+  c.classicUp = src.w[0];
+  c.classicRev = src.w[1];
+}
